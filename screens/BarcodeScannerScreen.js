@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react'
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, Image, Alert } from 'react-native'
+import React, { useEffect, useRef, useState } from 'react'
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, Image, Alert, Animated, Easing } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -29,6 +29,22 @@ export default function BarcodeScannerScreen({ navigation, route }) {
   // Her proposal for an unknown product: the barcode, and optional photos.
   const [photos, setPhotos] = useState({ front: null, back: null })
   const [sending, setSending] = useState(false)
+  // A pink light sweeps the frame while it looks for a barcode; the frame turns pink once one is read (as on skynkod.com).
+  const laser = useRef(new Animated.Value(0)).current
+  const found = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    if (status !== 'scanning') return
+    laser.setValue(0)
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(laser, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(laser, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]))
+    loop.start()
+    return () => loop.stop()
+  }, [status, laser])
+  useEffect(() => {
+    Animated.spring(found, { toValue: status === 'looking' ? 1 : 0, friction: 6, useNativeDriver: false }).start()
+  }, [status, found])
 
   const onScanned = async ({ data }) => {
     if (busy.current) return
@@ -125,7 +141,14 @@ export default function BarcodeScannerScreen({ navigation, route }) {
       </View>
 
       <View style={styles.frameWrap} pointerEvents="none">
-        <View style={styles.frame} />
+        <Animated.View style={[styles.frame, {
+          borderColor: found.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,0.9)', '#F2A5C4'] }),
+          transform: [{ scale: found.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }],
+        }]}>
+          {status === 'scanning' ? (
+            <Animated.View style={[styles.laser, { transform: [{ translateY: laser.interpolate({ inputRange: [0, 1], outputRange: [12, 146] }) }] }]} />
+          ) : null}
+        </Animated.View>
         <Text style={styles.hint}>{t('Align the barcode in the frame')}</Text>
       </View>
 
@@ -212,6 +235,7 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 17, ...GFW('600') },
   frameWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   frame: { width: '72%', height: 170, borderRadius: RADIUS.lg, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
+  laser: { position: 'absolute', left: '6%', right: '6%', top: 0, height: 2, borderRadius: 2, backgroundColor: '#F2A5C4', shadowColor: '#F2A5C4', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   hint: { color: '#FFFFFF', marginTop: SPACING.lg, fontSize: 14, ...GFW('500') },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: SPACING.xl },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },

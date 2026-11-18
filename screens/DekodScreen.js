@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { View, Text, Pressable, StyleSheet, Alert, Modal, Image, Dimensions } from 'react-native'
+import { View, Text, Pressable, StyleSheet, Alert, Modal, Image, Dimensions, Animated, Easing } from 'react-native'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { useFocusEffect } from '@react-navigation/native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
@@ -26,6 +26,37 @@ const LABEL = 'Dekod · Premium'
 
 const LEVEL = { none: 'None', light: 'Light', visible: 'Visible' }
 const LEVEL_COLOR = { none: P.success, light: P.primary, visible: P.warn }
+// Where each point shows on a face inside the oval photo (x, y as a share of the photo), and the side its label goes.
+// Shine on the forehead, redness on one cheek, dryness on the other, spots on the chin (as on skynkod.com).
+const FACE_MARKS = [
+  { key: 'shine', x: 0.5, y: 0.2, side: 'right' },
+  { key: 'redness', x: 0.26, y: 0.56, side: 'left' },
+  { key: 'dryness', x: 0.74, y: 0.6, side: 'right' },
+  { key: 'blemishes', x: 0.5, y: 0.84, side: 'left' },
+]
+const OVAL_W = 210
+const OVAL_H = 286
+
+// The points of a fresh scan pinned on the photo, one after the other, while it is still on screen.
+function FaceMarks({ marks, t }) {
+  const shown = useRef(marks.map(() => new Animated.Value(0))).current
+  useEffect(() => {
+    Animated.stagger(350, shown.map(v => Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }))).start()
+  }, [shown])
+  return marks.map((m, i) => {
+    const x = m.x * OVAL_W, y = m.y * OVAL_H
+    const appear = { opacity: shown[i], transform: [{ scale: shown[i].interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }
+    return (
+      <React.Fragment key={m.key}>
+        <Animated.View pointerEvents="none" style={[styles.markDot, { left: x - 7, top: y - 7 }, appear]} />
+        <Animated.View pointerEvents="none" style={[styles.markPill, m.side === 'left' ? { right: OVAL_W - x + 14 } : { left: x + 14 }, { top: y - 12 }, appear]}>
+          <Text numberOfLines={1} style={styles.markText}>{t(m.label)} <Text style={{ color: LEVEL_COLOR[m.level] }}>· {t(LEVEL[m.level])}</Text></Text>
+        </Animated.View>
+      </React.Fragment>
+    )
+  })
+}
+
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
 // We promise the photo is deleted (audit 2, 2026-10-25): the copies the camera
 // and the crop leave on the phone go too, as soon as they're no longer shown.
@@ -78,6 +109,17 @@ export default function DekodScreen({ navigation }) {
   const [history, setHistory] = useState(null) // past scans, newest first
   const [shot, setShot] = useState(null) // { uri, checks, ok, retake } right after the photo
   const [viewing, setViewing] = useState(null) // a past scan opened from the history
+  const [marks, setMarks] = useState(null) // the points pinned on the photo right after a good scan
+  const flash = useRef(new Animated.Value(0)).current // the white flash of the photo
+  const beam = useRef(new Animated.Value(0)).current // the light that sweeps the face while it's checked and decoded
+  const decoding = stage === 'analysing' && (!shot?.checks || (shot?.ok && !marks))
+  useEffect(() => {
+    if (!decoding) return
+    beam.setValue(0)
+    const loop = Animated.loop(Animated.timing(beam, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.quad), useNativeDriver: true }))
+    loop.start()
+    return () => loop.stop()
+  }, [decoding, beam])
 
   const loadHistory = useCallback(() => {
     if (!user?.id) return
@@ -110,7 +152,7 @@ export default function DekodScreen({ navigation }) {
   const canScan = premium || (history !== null && history.length === 0)
 
   const forgetPhotos = () => { deletePhotos(photos.current); photos.current = [] }
-  const toHome = () => { forgetPhotos(); setStage('home'); setViewing(null); setShot(null) }
+  const toHome = () => { forgetPhotos(); setStage('home'); setViewing(null); setShot(null); setMarks(null) }
   const begin = () => { tap(); setStage(consent ? 'tips' : 'consent') }
   const openCamera = async () => {
     if (!permission?.granted) {
@@ -122,6 +164,11 @@ export default function DekodScreen({ navigation }) {
 
   const shoot = async () => {
     try {
+      Animated.sequence([
+        Animated.timing(flash, { toValue: 0.85, duration: 70, useNativeDriver: true }),
+        Animated.timing(flash, { toValue: 0, duration: 320, useNativeDriver: true }),
+      ]).start()
+      setMarks(null)
       const raw = await camera.current?.takePictureAsync({ quality: 0.8, shutterSound: false })
       if (!raw?.uri) return
       photos.current.push(raw.uri)
@@ -166,7 +213,13 @@ export default function DekodScreen({ navigation }) {
       if (!res.ok) return
       // Saved by the server (audit 2): the app only shows it.
       setResult(res)
-      setTimeout(() => { setStage('result'); forgetPhotos() }, 1400)
+      // The points she'll read next, pinned on her face first (the photo is still deleted right after).
+      const pinned = FACE_MARKS.map(m => {
+        const level = levelFor(scoreOf(res.points, m.key))
+        return level ? { ...m, level, label: DEKOD_POINTS.find(p => p.key === m.key)?.label } : null
+      }).filter(Boolean)
+      setTimeout(() => setMarks(pinned), 900)
+      setTimeout(() => { setStage('result'); setMarks(null); forgetPhotos() }, pinned.length ? 2300 + pinned.length * 350 : 1400)
       track('dekod_done')
       loadHistory()
       syncSmartReminders(user.id)
@@ -232,6 +285,7 @@ export default function DekodScreen({ navigation }) {
           <Pressable onPress={() => setStage('tips')} hitSlop={12} style={styles.close} accessibilityLabel={t('Close')}>
             <Ionicons name="close" size={26} color="#FFFFFF" />
           </Pressable>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: flash }]} />
           <Pressable onPress={shoot} accessibilityLabel={t('Take the photo')} style={({ pressed }) => [styles.shutter, { transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
             <View style={styles.shutterInner} />
           </Pressable>
@@ -259,8 +313,14 @@ export default function DekodScreen({ navigation }) {
           </>
         ) : null}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={[styles.ovalPhoto, { borderColor: color }]}>
-            {shot?.uri ? <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+          <View style={{ width: OVAL_W, height: OVAL_H }}>
+            <View style={[styles.ovalPhoto, { borderColor: color }]}>
+              {shot?.uri ? <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+              {decoding ? (
+                <Animated.View pointerEvents="none" style={[styles.beam, { transform: [{ translateY: beam.interpolate({ inputRange: [0, 1], outputRange: [-46, OVAL_H] }) }] }]} />
+              ) : null}
+            </View>
+            {marks?.length ? <FaceMarks marks={marks} t={t} /> : null}
           </View>
           {!done ? (
             <View style={{ alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.xl }}>
@@ -472,6 +532,11 @@ const styles = liveStyles(() => StyleSheet.create({
   oval: { width: 250, height: 340, borderRadius: 170, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
   ovalHint: { color: '#FFFFFF', marginTop: SPACING.lg, fontSize: 14, ...GFW('600') },
   ovalPhoto: { width: 210, height: 286, borderRadius: 143, borderWidth: 5, overflow: 'hidden', backgroundColor: P.primarySoft },
+  // The light sweeping the photo: a soft pink band with a bright edge, as on skynkod.com.
+  beam: { position: 'absolute', left: 0, right: 0, top: 0, height: 46, backgroundColor: 'rgba(242,165,196,0.28)', borderBottomWidth: 2, borderBottomColor: 'rgba(255,255,255,0.95)' },
+  markDot: { position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: 'rgba(255,255,255,0.45)' },
+  markPill: { position: 'absolute', maxWidth: 130, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)', borderWidth: 1, borderColor: '#FFFFFF' },
+  markText: { fontSize: 11, color: P.text, ...GFW('600') },
   close: { position: 'absolute', top: 60, left: 20 },
   shutter: { position: 'absolute', bottom: 50, alignSelf: 'center', width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#FFFFFF' },
