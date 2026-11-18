@@ -21,6 +21,7 @@ import { toColumns, computeSkinType, QUESTIONS } from '../utils/skin-quiz'
 import { getIssue } from '../utils/skin-issues'
 import { TOPICAL_RX, OTHER_RX, WEEK, planDone, isTopicalRx, isRetinoidRx } from '../utils/treatments'
 import { LIGHT_COLORS } from '../utils/theme'
+import { LabLoader } from '../components/glossy'
 
 // Sign-up v8 (Lita's mockup v3, 2026-10-27): soft pink glass, real skin photos,
 // thin mauve line icons, one calm question per screen. The questions and their
@@ -374,7 +375,7 @@ const useType = () => {
     h2: { ...F.s, fontSize: 24, lineHeight: 29, letterSpacing: -0.4, color: C.ink },
     p: { ...F.r, fontSize: 14.5, lineHeight: 22, color: C.soft, marginTop: 10 },
     hint: { ...F.r, fontSize: 13, lineHeight: 19, color: C.soft, marginTop: 6 },
-    step: { ...F.r, fontSize: 12, color: C.soft, marginBottom: 6, letterSpacing: 0.3 },
+    step: { ...F.r, fontSize: 12, color: C.soft, marginBottom: 6, letterSpacing: 1.2, fontVariant: ['tabular-nums'] },
   }
 }
 
@@ -426,6 +427,8 @@ const Bar = ({ z, noBack, skip, onPhoto }) => {
           <View style={styles.segs}>{STEPS.map((_, k) => (
             <View key={k} style={[styles.seg, k < i && styles.segOn]}>
               {k === i ? <View style={[styles.segFill, { width: `${Math.round(fill * 100)}%` }]} /> : null}
+              {/* A tiny notch under each step, like a ruler (the lab touch, Lita 2026-11-18) */}
+              <View style={[styles.segTick, k <= i && { opacity: 0.9 }]} />
             </View>
           ))}</View>
         </>
@@ -906,17 +909,29 @@ const FaceZones = ({ z, q, h, zones, initial, optional, onDone }) => {
         <Svg style={StyleSheet.absoluteFill} width={fw} height={fh} viewBox="0 0 1145 1374">
           <Defs><RadialGradient id="zg"><Stop offset="0" stopColor={K.halo} stopOpacity="0.75" /><Stop offset="0.6" stopColor={K.halo} stopOpacity="0.45" /><Stop offset="1" stopColor={K.halo} stopOpacity="0" /></RadialGradient></Defs>
           {zones.filter(zone => on.includes(zone)).flatMap(zone => zone.e.map(([cx, cy, rx, ry], i) => <Ellipse key={zone.v + i} cx={cx} cy={cy} rx={rx * 1.2} ry={ry * 1.2} fill="url(#zg)" />))}
+          {/* Four framing corners, as on the face of skynkod.com (the lab touch, Lita 2026-11-18) */}
+          <Path d="M44 134V44h90M1011 44h90v90M1101 1240v90h-90M134 1330H44v-90" fill="none" stroke="#FFFFFF" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
         </Svg>
         {/* Tap the face itself: each zone is a touch area; a picked zone glows and shows its name. */}
         {zones.flatMap(zone => zone.e.map(([cx, cy, rx, ry], i) => (
           <Pressable key={zone.v + i} onPress={() => tap(zone)} accessibilityLabel={zone.t} accessibilityState={{ selected: on.includes(zone) }}
             style={{ position: 'absolute', left: (cx - rx) / 1145 * fw, top: (cy - ry) / 1374 * fh, width: 2 * rx / 1145 * fw, height: 2 * ry / 1374 * fh, borderRadius: 999 }} />
         )))}
-        {zones.filter(zone => on.includes(zone)).map(zone => (
-          <View key={zone.v} pointerEvents="none" style={[styles.zp, { left: zone.x / 1145 * fw, top: zone.y / 1374 * fh, backgroundColor: C.mauve2, borderColor: C.mauve2 }]}>
-            <Text style={[F.s, { fontSize: 12.5, color: '#fff' }]}>{zone.t}</Text>
-          </View>
-        ))}
+        {/* A picked zone: a measuring point on the skin, a fine line, then its name beside it. */}
+        {zones.filter(zone => on.includes(zone)).map(zone => {
+          const px = zone.x / 1145 * fw, py = zone.y / 1374 * fh
+          // The label goes outwards: left of a point on the left half or far right, right of a centred one, so two labels never meet.
+          const left = zone.x > 640 || zone.x < 450
+          return (
+            <React.Fragment key={zone.v}>
+              <View pointerEvents="none" style={[styles.zdot, { left: px - 7, top: py - 7 }]} />
+              <View pointerEvents="none" style={[styles.zline, left ? { left: px - 19, width: 10 } : { left: px + 9 }, { top: py - 0.75 }]} />
+              <View pointerEvents="none" style={[styles.zp, { transform: [{ translateY: -16 }], top: py, backgroundColor: C.mauve2, borderColor: C.mauve2 }, left ? { right: fw - px + 19, minWidth: 0 } : { left: px + 25 }]}>
+                <Text style={[F.s, { fontSize: 12.5, color: '#fff' }]}>{zone.t}</Text>
+              </View>
+            </React.Fragment>
+          )
+        })}
       </Rise>
       <View style={{ height: 16 }} />
       <Btn disabled={!optional && !on.length} onPress={() => onDone(on)} />
@@ -1457,13 +1472,17 @@ const Build = () => {
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ width: 150, height: 150, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
           <Svg width={150} height={150} viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
+            {/* 60 fine graduations around the ring, like a dial (the lab touch, Lita 2026-11-18) */}
+            <Circle cx="50" cy="50" r="49" fill="none" stroke={C.mauve2} strokeWidth={1.6} strokeDasharray="0.5 4.631" opacity={0.7} transform="rotate(-90 50 50)" />
             <Circle cx="50" cy="50" r="44" fill="none" stroke={C.line} strokeWidth={5} />
             <Circle cx="50" cy="50" r="44" fill="none" stroke={C.mauve2} strokeWidth={5} strokeLinecap="round" strokeDasharray="277" strokeDashoffset={277 - 277 * pc / 100} transform="rotate(-90 50 50)" />
           </Svg>
-          <Text style={[F.s, { fontSize: 30, color: C.mauve }]}>{pc}%</Text>
+          <Text style={[F.s, { fontSize: 30, color: C.mauve, fontVariant: ['tabular-nums'] }]}>{pc}%</Text>
         </View>
         <Text style={t.h2}>Preparing everything</Text>
-        <Text style={[t.p, { textAlign: 'center' }]}>{msgs[Math.min(3, Math.floor(pc / 26))]}</Text>
+        <View style={{ marginTop: 18 }}>
+          <LabLoader label={msgs[Math.min(3, Math.floor(pc / 26))]} color={C.mauve} textColor={C.soft} width={150} />
+        </View>
       </View>
     </Page>
   )
@@ -1936,6 +1955,7 @@ const styles = StyleSheet.create({
   seg: { flex: 1, height: 4, borderRadius: 4, backgroundColor: C.line },
   segOn: { backgroundColor: C.mauve2 },
   segFill: { height: 4, borderRadius: 4, backgroundColor: C.mauve2 },
+  segTick: { position: 'absolute', left: 0, top: 7, width: 1, height: 3, backgroundColor: C.mauve2, opacity: 0.45 },
   btn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', shadowColor: K.shadow, shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 4 },
   btnText: { color: '#fff', fontSize: 15.5 },
   btnArrow: { position: 'absolute', right: 22 },
@@ -1968,6 +1988,8 @@ const styles = StyleSheet.create({
   k: { fontSize: 11, color: C.mute, letterSpacing: 0.5, textTransform: 'uppercase' },
   fz: { borderRadius: 20, overflow: 'hidden', marginTop: 16, ...shadow },
   zp: { position: 'absolute', transform: [{ translateX: -40 }, { translateY: -16 }], minWidth: 80, alignItems: 'center', paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', backgroundColor: 'rgba(255,255,255,0.78)' },
+  zdot: { position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: 'rgba(255,255,255,0.5)' },
+  zline: { position: 'absolute', width: 16, height: 1.5, backgroundColor: 'rgba(255,255,255,0.95)' },
   sw: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 28 },
   swatch: { width: 76, height: 76, borderRadius: 38, borderWidth: 3, borderColor: '#fff', shadowColor: K.shadow, shadowOpacity: 0.18, shadowRadius: 9, shadowOffset: { width: 0, height: 8 } },
   swatchOn: { transform: [{ scale: 1.12 }], borderColor: C.mauve2 },
