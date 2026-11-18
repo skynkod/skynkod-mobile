@@ -11,7 +11,7 @@ import { useLanguage } from '../utils/LanguageContext'
 import { getSkinTimeline } from '../utils/skin-timeline'
 import { logError } from '../utils/errorLogger'
 import { SPACING } from '../utils/theme'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 // The Skin Timeline (Lita, 2026-10-24): her skin story, newest first, built
@@ -62,7 +62,7 @@ export default function SkinTimelineScreen() {
       <ProgressTabs current="SkinTimeline" />
       {s ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('WHAT WORKED FOR YOU')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('WHAT WORKED FOR YOU')}</LabSection>
           <PremiumBlur locked={premium === false} title="What worked for your skin" text="What helped, what didn’t and what you stopped, from your own history.">
             <Card>
               <Line icon="checkmark-circle" color={colors.success} title="What worked" list={s.worked} />
@@ -84,7 +84,7 @@ export default function SkinTimelineScreen() {
           ? t('What worked for my skin: {worked}. What didn’t: {didnt}. What should I keep and change?', { worked: s.worked.join(', ') || t('nothing yet'), didnt: s.didnt.join(', ') || t('nothing yet') })
           : t('Looking at my skin history, what has worked for my skin and what should I change?')} />
 
-      <Text style={[styles.section, { color: colors.muted }]}>{t('TIMELINE')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('TIMELINE')}</LabSection>
       {!data.timeline.length ? (
         <Card>
           <Text style={[GTYPE.caption, { color: colors.textSecondary, lineHeight: 18 }]}>{t('Your timeline fills itself as you use Skynkod: products you start, skin reviews, scans and how your skin changes.')}</Text>

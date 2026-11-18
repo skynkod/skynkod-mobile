@@ -24,7 +24,7 @@ import { productMatch, getIngredient } from '../utils/ingredients-guide'
 import { logError } from '../utils/errorLogger'
 import { safeAlternativeFor, concernAlternativeFor } from '../utils/rekod'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 import { useKodaSay } from '../components/Koda'
 
@@ -330,7 +330,7 @@ export default function ProductScreen({ navigation, route }) {
 
       {match.triggers.length ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('INGREDIENTS TO KNOW')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('INGREDIENTS TO KNOW')}</LabSection>
           {match.triggers.map((tr, idx) => {
             const lv = {
               avoid: { label: 'Avoid', bg: colors.dangerSoft, fg: colors.danger, icon: 'close-circle' },
@@ -356,7 +356,7 @@ export default function ProductScreen({ navigation, route }) {
 
       {match.found.length && lockedDetail ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('KEY INGREDIENTS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('KEY INGREDIENTS')}</LabSection>
           <PremiumBlur locked title="Every ingredient explained" text="What each ingredient of this product does for your skin.">
             {match.found.slice(0, 3).map(entry => (
               <View key={entry.id} style={[styles.ingredient, { borderBottomColor: colors.border }]}>
@@ -370,7 +370,7 @@ export default function ProductScreen({ navigation, route }) {
         </>
       ) : match.found.length ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('KEY INGREDIENTS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('KEY INGREDIENTS')}</LabSection>
           {match.found.map(entry => (
             <Pressable
               key={entry.id}
@@ -435,7 +435,7 @@ export default function ProductScreen({ navigation, route }) {
       {/* Where to buy: never shown for products the user should avoid */}
       {SHOP_LINKS_ENABLED && !match.avoid.length && !match.triggered.length ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('WHERE TO BUY')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('WHERE TO BUY')}</LabSection>
           <View style={styles.shops}>
             {retailersFor(product).map(r => (
               <Pressable

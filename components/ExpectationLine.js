@@ -14,7 +14,7 @@ import { SPACING } from '../utils/theme'
 import { verdictKey, getVerdicts, saveVerdicts } from '../utils/expectation-verdicts'
 import { trackVerdict } from '../utils/journey'
 import { markAsked, canAskAgain } from '../utils/ask-pace'
-import { GTYPE, GFW, glassCard } from './glossy'
+import { GTYPE, GFW, glassCard, RulerTicks } from './glossy'
 
 export { verdictKey, getVerdicts }
 
@@ -69,6 +69,7 @@ export default function ExpectationLine({ product, startedAt, verdict, onAnswer,
     <View style={styles.wrap}>
       <View style={[styles.bar, { backgroundColor: colors.border }]}>
         <View style={[styles.fill, { width: `${Math.round(st.progress * 100)}%`, backgroundColor: st.phase === 'early' ? colors.primary : colors.success }]} />
+        <RulerTicks />
       </View>
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 6 }}>
         <Ionicons name="hourglass-outline" size={13} color={colors.muted} style={{ marginTop: 2 }} />

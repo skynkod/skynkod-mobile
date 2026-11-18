@@ -16,7 +16,7 @@ import { logError } from '../utils/errorLogger'
 import TrendCard from '../components/TrendCard'
 import { findTrend } from '../utils/trends'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 // What each product is, in plain English, next to names that may be in French.
@@ -160,7 +160,7 @@ export default function SearchScreen({ navigation, route }) {
 
       {!hasQuery && !locked ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('POPULAR INGREDIENTS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('POPULAR INGREDIENTS')}</LabSection>
           <View style={styles.chips}>
             {POPULAR.map(p => (
               <Pressable key={p} onPress={() => setQuery(p)} style={[styles.chip, { ...glassCard(colors), borderColor: colors.border }]}>
@@ -181,7 +181,7 @@ export default function SearchScreen({ navigation, route }) {
 
       {hasQuery && ingredients.length ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('INGREDIENTS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('INGREDIENTS')}</LabSection>
           {ingredients.map(entry => {
             const fit = ingredientFit(entry, profile)
             return (
@@ -206,7 +206,7 @@ export default function SearchScreen({ navigation, route }) {
 
       {hasQuery && !locked ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('PRODUCTS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('PRODUCTS')}</LabSection>
           {loading && !products.length ? <ActivityIndicator color={colors.primary} style={{ marginTop: SPACING.lg }} /> : null}
           {!loading && !products.length ? (
             <View style={[styles.empty, { borderColor: colors.border }]}>

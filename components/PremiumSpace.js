@@ -7,7 +7,7 @@ import { useNavigation } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { SPACING, livePalette, liveStyles } from '../utils/theme'
-import { GTYPE, GFW, PageBackdrop, GlossyFill } from './glossy'
+import { GTYPE, GFW, PageBackdrop, GlossyFill, LabLoader } from './glossy'
 
 // The space shared by Skynkod's Premium features (same look as Rekod): light
 // and calm like the rest of the app, deep plum for what is Premium, a close
@@ -71,8 +71,7 @@ export function PButton({ title, onPress, loading, disabled, outline, icon, styl
 
 export const PLoading = ({ label }) => (
   <View style={{ flex: 1, backgroundColor: P.solid || P.bg, alignItems: 'center', justifyContent: 'center', gap: SPACING.md }}>
-    <ActivityIndicator color={P.primary} size="large" />
-    {label ? <Text style={[GTYPE.caption, { color: P.muted }]}>{label}</Text> : null}
+    <LabLoader label={label} color={P.primary} textColor={P.muted} />
   </View>
 )
 

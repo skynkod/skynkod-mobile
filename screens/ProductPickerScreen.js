@@ -12,7 +12,7 @@ import { productMatch, badgeText, badgeTone, isUnsuitable } from '../utils/ingre
 import { STEP_TYPES } from '../utils/routine-steps'
 import { logError } from '../utils/errorLogger'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 // "Which one do you have?" for a routine step: best matches for the user's
@@ -96,9 +96,9 @@ export default function ProductPickerScreen({ navigation, route }) {
         </Pressable>
       </View>
 
-      <Text style={[styles.section, { color: colors.muted }]}>
+      <LabSection style={[styles.section, { color: colors.muted }]}>
         {searching ? t('RESULTS') : t('TOP PICKS FOR YOUR SKIN')}
-      </Text>
+      </LabSection>
       {loading && !searching ? <ActivityIndicator color={colors.primary} /> : null}
       {searching && !results.length ? (
         <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{t("We couldn't find this product yet. Try scanning its barcode.")}</Text>

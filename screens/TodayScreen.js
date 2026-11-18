@@ -55,7 +55,7 @@ import { getPausedProducts } from '../utils/paused-products'
 import { track } from '../utils/analytics'
 import { useColors } from '../components/ui'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard, glassBubble, GlossyFill, PageBackdrop } from '../components/glossy'
+import { GTYPE, GFW, glassCard, glassBubble, GlossyFill, PageBackdrop, LabSection, RulerTicks } from '../components/glossy'
 import { useKodaSay, KodaFace } from '../components/Koda'
 
 // "My skin day", like a food diary: three things to do each day (morning
@@ -534,6 +534,7 @@ export default function TodayScreen({ navigation, route }) {
           {count.total ? (
             <View style={[styles.miniTrack, { backgroundColor: colors.border }]}>
               <View style={{ width: `${Math.round(part(count) * 100)}%`, height: '100%', backgroundColor: complete ? colors.success : colors.primary, borderRadius: 3 }} />
+              <RulerTicks />
             </View>
           ) : null}
           {!isOpen ? <Ionicons name="chevron-forward" size={18} color={colors.muted} /> : null}
@@ -755,12 +756,12 @@ export default function TodayScreen({ navigation, route }) {
       </Animated.View>
 
       {/* Today's skin weather, and one thing her journal or Rekod says */}
-      <Text style={[styles.section, { color: colors.muted }]}>{t('Skin weather today')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('Skin weather today')}</LabSection>
       <SkinForecast forecast={forecast} now={weather} season={SEASONS[currentSeason(new Date(), coords?.latitude ?? null).id]}
         signals={forecastSignals} onEnableLocation={enableLocation} />
 
       {/* Check any product, right under the skin weather (Lita, 2026-10-25) */}
-      <Text style={[styles.section, { color: colors.muted }]}>{t('Check a product')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('Check a product')}</LabSection>
       {/* Searching without the product in hand is Premium: a free account gets the
           scan first, and the search says it's Premium (full audit, 2026-10-25). */}
       <View style={styles.searchRow}>
@@ -805,7 +806,7 @@ export default function TodayScreen({ navigation, route }) {
       ) : null}
 
       {/* 2 · The routine due now */}
-      <Text style={[styles.section, { color: colors.muted }]}>{now === 'morning' ? t('This morning') : t('Tonight')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{now === 'morning' ? t('This morning') : t('Tonight')}</LabSection>
       {now === 'morning'
         ? <Row period="morning" icon="sunny-outline" title={t('Morning routine')} count={morning} />
         : <Row period="evening" icon="moon-outline" title={shortTonight ? t('Short version tonight') : tonight ? t(tonight.label) : t('Evening routine')} count={evening} />}
@@ -852,7 +853,7 @@ export default function TodayScreen({ navigation, route }) {
       })()}
 
       {/* 3 · Today's check-in (one line once done) */}
-      <Text style={[styles.section, { color: colors.muted }]}>{t('Your skin today')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('Your skin today')}</LabSection>
       {/* Last night's sleep, in the morning only */}
       {now === 'morning' ? (sleepDone && !sleepOpen ? (
         <Pressable onPress={() => setSleepOpen(true)} style={[styles.logCard, styles.logRow, { ...glassCard(colors), borderColor: colors.border, marginBottom: SPACING.sm }]}>
@@ -936,7 +937,7 @@ export default function TodayScreen({ navigation, route }) {
       </Pressable>
 
       {/* 5 · The programme */}
-      <Text style={[styles.section, { color: colors.muted }]}>{plan ? t('My Rekod') : t('Go further')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{plan ? t('My Rekod') : t('Go further')}</LabSection>
       <Pressable onPress={() => navigation.navigate('Rekod')} style={({ pressed }) => [styles.programme, { opacity: pressed ? 0.9 : 1 }]}>
         <View style={styles.programmeIcon}><FeatureIcon name="rekod" size={22} color="#FFFFFF" /></View>
         <View style={{ flex: 1 }}>

@@ -11,7 +11,7 @@ import { HOWTO } from '../utils/encyclopedia/howto';
 import { INGREDIENTS, searchIngredients, isPremiumIngredient } from '../utils/ingredients-guide';
 import { usePremium } from '../components/PremiumLock';
 import { SPACING, RADIUS } from '../utils/theme';
-import { GTYPE, GFW, glassCard, glassBubble } from '../components/glossy';
+import { GTYPE, GFW, glassCard, glassBubble, LabSection } from '../components/glossy';
 import FeatureIcon from '../components/FeatureIcon'
 
 // Skyncyclopedia: where people learn how to look after their skin.
@@ -90,16 +90,16 @@ export default function SkyncyclopediaScreen({ navigation }) {
               {t('Nothing found. Try another word, or ask Koda.')}
             </Text>
           ) : null}
-          {foundArticles.length ? <Text style={[styles.label, { color: colors.muted }]}>{t('ARTICLES')}</Text> : null}
+          {foundArticles.length ? <LabSection style={[styles.label, { color: colors.muted }]}>{t('ARTICLES')}</LabSection> : null}
           {foundArticles.map(a => <ArticleRow key={a.id} a={a} />)}
-          {foundIngredients.length ? <Text style={[styles.label, { color: colors.muted }]}>{t('INGREDIENTS')}</Text> : null}
+          {foundIngredients.length ? <LabSection style={[styles.label, { color: colors.muted }]}>{t('INGREDIENTS')}</LabSection> : null}
           {foundIngredients.map(i => <IngredientRow key={i.id} i={i} />)}
         </>
       ) : (
         <>
           {forYou.length ? (
             <>
-              <Text style={[styles.label, { color: colors.muted, marginTop: 0 }]}>{t('FOR YOUR SKIN')}</Text>
+              <LabSection style={[styles.label, { color: colors.muted, marginTop: 0 }]}>{t('FOR YOUR SKIN')}</LabSection>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACING.md, paddingRight: SPACING.xl }} style={{ marginHorizontal: -SPACING.xl, paddingLeft: SPACING.xl }}>
                 {forYou.map(a => (
                   <Pressable key={a.id} onPress={() => openArticle(a.id)} style={[styles.feature, { backgroundColor: colors.primarySoft }]}>
@@ -129,7 +129,7 @@ export default function SkyncyclopediaScreen({ navigation }) {
           {section === 'ingredients'
             ? ingredientGroups.map(g => (
                 <View key={g.title}>
-                  <Text style={[styles.label, { color: colors.muted }]}>{t(g.title).toUpperCase()}</Text>
+                  <LabSection style={[styles.label, { color: colors.muted }]}>{t(g.title).toUpperCase()}</LabSection>
                   {g.list.map(i => <IngredientRow key={i.id} i={i} />)}
                 </View>
               ))
@@ -137,7 +137,7 @@ export default function SkyncyclopediaScreen({ navigation }) {
             // Every skin issue (Lita, 2026-10-24), grouped, each with its full guide.
             ? CONDITION_GROUPS.map(g => (
                 <View key={g.id}>
-                  <Text style={[styles.label, { color: colors.muted }]}>{t(g.label).toUpperCase()}</Text>
+                  <LabSection style={[styles.label, { color: colors.muted }]}>{t(g.label).toUpperCase()}</LabSection>
                   {CONDITIONS.filter(c => c.group === g.id).map(c => (
                     <Pressable key={c.id} onPress={() => navigation.navigate('Condition', { id: c.id })} style={[styles.row, { ...glassCard(colors), borderColor: colors.border }]}>
                       <View style={{ flex: 1 }}>

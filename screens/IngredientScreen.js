@@ -16,7 +16,7 @@ import { logError } from '../utils/errorLogger'
 import { SPACING, RADIUS } from '../utils/theme'
 import { usePremium, PremiumBlur } from '../components/PremiumLock'
 import { isPremiumIngredient } from '../utils/ingredients-guide'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 // An ingredient: whether it suits the user, what it does, and products with it.
@@ -61,7 +61,7 @@ export default function IngredientScreen({ navigation, route }) {
       </View>
       {why ? <Text style={[GTYPE.body, { color: colors.textSecondary, marginTop: SPACING.sm }]}>{why}</Text> : null}
 
-      <Text style={[styles.section, { color: colors.muted }]}>{t('WHAT IT DOES')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('WHAT IT DOES')}</LabSection>
       <Text style={[GTYPE.body, { color: colors.text }]}>{t(entry.what)}</Text>
 
       {/* A niche ingredient for a free user: the line above is the teaser; the
@@ -75,13 +75,13 @@ export default function IngredientScreen({ navigation, route }) {
           ) : null}
           <PremiumBlur locked title="Discover this ingredient" text="How to use it, what it pairs with, and the products that contain it." style={{ marginTop: SPACING.xl }}>
             <View style={{ padding: SPACING.lg }}>
-              <Text style={[styles.section, { color: colors.muted, marginTop: 0 }]}>{t('GOOD FOR')}</Text>
+              <LabSection style={[styles.section, { color: colors.muted, marginTop: 0 }]}>{t('GOOD FOR')}</LabSection>
               <View style={styles.chips}>
                 {(entry.goodFor.length ? entry.goodFor : ['Your skin']).slice(0, 4).map(g => (
                   <View key={g} style={[styles.chip, { backgroundColor: colors.primarySoft }]}><Text style={[GTYPE.caption, { color: colors.primary, ...GFW('600') }]}>{t(g)}</Text></View>
                 ))}
               </View>
-              <Text style={[styles.section, { color: colors.muted }]}>{t('HOW TO USE')}</Text>
+              <LabSection style={[styles.section, { color: colors.muted }]}>{t('HOW TO USE')}</LabSection>
               <Text style={[GTYPE.body, { color: colors.text }]}>{t(howto?.how || 'When, how often and with what.')}</Text>
             </View>
           </PremiumBlur>
@@ -90,7 +90,7 @@ export default function IngredientScreen({ navigation, route }) {
 
       {entry.goodFor.length ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('GOOD FOR')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('GOOD FOR')}</LabSection>
           <View style={styles.chips}>
             {entry.goodFor.map(g => (
               <View key={g} style={[styles.chip, { backgroundColor: colors.primarySoft }]}>
@@ -103,7 +103,7 @@ export default function IngredientScreen({ navigation, route }) {
 
       {howto ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('HOW TO USE')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('HOW TO USE')}</LabSection>
           <View style={[styles.howBox, { ...glassCard(colors), borderColor: colors.border }]}>
             {[
               ['time-outline', 'When', howto.when],
@@ -128,7 +128,7 @@ export default function IngredientScreen({ navigation, route }) {
             .filter(([, ids]) => ids?.length)
             .map(([title, ids, bg, fg]) => (
               <View key={title}>
-                <Text style={[styles.section, { color: colors.muted }]}>{t(title)}</Text>
+                <LabSection style={[styles.section, { color: colors.muted }]}>{t(title)}</LabSection>
                 <View style={styles.chips}>
                   {ids.map(getIngredient).filter(Boolean).map(other => (
                     <Pressable key={other.id} onPress={() => navigation.navigate('Ingredient', { id: other.id })} style={[styles.chip, { backgroundColor: bg }]}>
@@ -143,7 +143,7 @@ export default function IngredientScreen({ navigation, route }) {
 
       {articles.length ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('LEARN MORE')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('LEARN MORE')}</LabSection>
           {articles.map(a => (
             <Pressable key={a.id} onPress={() => navigation.navigate('Article', { id: a.id, from: 'Ingredient' }, { merge: true })} style={[styles.row, { ...glassCard(colors), borderColor: colors.border }]}>
               <FeatureIcon name={a.icon} size={20} color={colors.primary} />
@@ -154,7 +154,7 @@ export default function IngredientScreen({ navigation, route }) {
         </>
       ) : null}
 
-      <Text style={[styles.section, { color: colors.muted }]}>{t('PRODUCTS WITH IT')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('PRODUCTS WITH IT')}</LabSection>
       {loading ? <ActivityIndicator color={colors.primary} /> : null}
       {!loading && !products.length ? <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{t('No products found yet.')}</Text> : null}
       {products

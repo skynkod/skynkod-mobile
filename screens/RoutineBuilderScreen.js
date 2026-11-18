@@ -23,7 +23,7 @@ import { logError } from '../utils/errorLogger'
 import { logStopped } from '../utils/skin-events'
 import { isActiveProduct, recentNewActive, recentStartedActives, alreadyStarted } from '../utils/new-actives'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard, glassBubble, PageBackdrop } from '../components/glossy'
+import { GTYPE, GFW, glassCard, glassBubble, PageBackdrop, RulerTicks } from '../components/glossy'
 
 // Guided "build your routine": one essential step per page (I have one /
 // Help me choose / Skip), then a summary where more steps can be added.
@@ -344,6 +344,7 @@ export default function RoutineBuilderScreen({ navigation, route }) {
       </View>
       <View style={[styles.track, { backgroundColor: colors.border }]}>
         <View style={[styles.fill, { backgroundColor: colors.accent, width: `${(inSummary ? 1 : progress) * 100}%` }]} />
+        <RulerTicks />
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

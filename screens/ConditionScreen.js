@@ -15,7 +15,7 @@ import { getArticle } from '../utils/encyclopedia'
 import { getIngredient, productMatch, isUnsuitable } from '../utils/ingredients-guide'
 import { productsWithIngredient } from '../utils/catalog'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 
 // One skin issue (Lita, 2026-10-24): where it shows and what it looks like,
 // what happens under the skin, what skincare can and can't do, what a
@@ -61,7 +61,7 @@ export default function ConditionScreen({ route, navigation }) {
 
   const List = ({ icon, color, title, items }) => (items?.length ? (
     <View style={{ marginTop: SPACING.lg }}>
-      <Text style={[styles.section, { color }]}>{t(title)}</Text>
+      <LabSection style={[styles.section, { color }]}>{t(title)}</LabSection>
       {items.map((x, i) => (
         <View key={i} style={styles.item}>
           <FeatureIcon name={icon} size={16} color={color} style={{ marginTop: 2 }} />
@@ -73,7 +73,7 @@ export default function ConditionScreen({ route, navigation }) {
 
   const Treatments = ({ title, items, icon, prescription }) => (items?.length ? (
     <View style={{ marginTop: SPACING.lg }}>
-      <Text style={[styles.section, { color: colors.primary }]}>{t(title)}</Text>
+      <LabSection style={[styles.section, { color: colors.primary }]}>{t(title)}</LabSection>
       {items.map(x => (
         <View key={x.name} style={[styles.treat, { borderColor: colors.border, ...glassCard(colors) }]}>
           <FeatureIcon name={icon} size={18} color={colors.primary} style={{ marginTop: 1 }} />
@@ -97,7 +97,7 @@ export default function ConditionScreen({ route, navigation }) {
       {/* What it is and why it happens, before what it looks like */}
       {explain ? (
         <View style={{ marginTop: SPACING.lg }}>
-          <Text style={[styles.section, { color: colors.primary }]}>{t('WHAT IS IT?')}</Text>
+          <LabSection style={[styles.section, { color: colors.primary }]}>{t('WHAT IS IT?')}</LabSection>
           <Text style={[GTYPE.body, { color: colors.text, lineHeight: 22 }]}>{t(explain.what)}</Text>
         </View>
       ) : null}
@@ -131,7 +131,7 @@ export default function ConditionScreen({ route, navigation }) {
 
       {products?.length ? (
         <>
-          <Text style={[styles.section, { color: colors.primary, marginTop: SPACING.xl }]}>{t('PRODUCTS THAT FIT YOUR SKIN')}</Text>
+          <LabSection style={[styles.section, { color: colors.primary, marginTop: SPACING.xl }]}>{t('PRODUCTS THAT FIT YOUR SKIN')}</LabSection>
           {products.map(p => (
             <Pressable key={p.id} onPress={() => navigation.navigate('Product', { id: p.id })} style={[styles.product, { ...glassCard(colors), borderColor: colors.border }]}>
               <ProductThumb product={p} style={styles.thumb} />

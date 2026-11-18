@@ -71,7 +71,7 @@ const PLAN_PROMPTS = {
 };
 import { Screen, useColors } from '../components/ui';
 import { SPACING, RADIUS } from '../utils/theme';
-import { GTYPE, GFW, glassCard, glassBubble } from '../components/glossy';
+import { GTYPE, GFW, glassCard, glassBubble, RulerTicks } from '../components/glossy';
 import { useKodaSay } from '../components/Koda';
 import FeatureIcon from '../components/FeatureIcon';
 
@@ -601,6 +601,7 @@ export default function JournalScreen({ route, navigation }) {
               </Text>
               <View style={[styles.progressTrack, { backgroundColor: colors.surface }]}>
                 <View style={[styles.progressFill, { backgroundColor: colors.primary, width: `${Math.round((skinPatterns.checkIns / skinPatterns.needed) * 100)}%` }]} />
+                <RulerTicks />
               </View>
               <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: SPACING.sm }]}>
                 {t("Then we'll tell you what makes your skin react.")}

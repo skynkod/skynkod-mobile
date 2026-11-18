@@ -1,5 +1,5 @@
-import React from 'react'
-import { View, Text, Image, Pressable, StyleSheet } from 'react-native'
+import React, { useEffect, useRef } from 'react'
+import { View, Text, Image, Pressable, StyleSheet, Animated, Easing } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter'
 import { useTheme, ThemeContext } from '../utils/ThemeContext'
@@ -12,6 +12,8 @@ import { TYPE, LIGHT_COLORS, DARK_COLORS, setLiveGlossy } from '../utils/theme'
 
 const BG = { day: require('../assets/onboarding/bg.jpg'), night: require('../assets/onboarding/bg-night.jpg') }
 const BTN = require('../assets/onboarding/btn.png')
+// The lab dot grid of skynkod.com (Lita, 2026-11-18): a 1px dot of the charter primary every 28 points.
+const DOTS = require('../assets/glossy/dots.png')
 
 // Every colour comes from the charter, utils/theme.js (Lita, 2026-11-06).
 const fromCharter = (c, shadow) => ({ ink: c.text, soft: c.textSecondary, mute: c.muted, mauve: c.primary, mauve2: c.accent, line: c.border, bg: c.bg, glass: c.glass, glassLine: c.glassLine, glassOn: c.glassOn, icon: c.primary, iconBg: c.glassIcon, shadow })
@@ -29,8 +31,56 @@ export const useGlossy = () => {
 }
 
 export const GlossyBackdrop = ({ night }) => (
-  <Image source={night ? BG.night : BG.day} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="cover" />
+  <>
+    <Image source={night ? BG.night : BG.day} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="cover" />
+    <Image source={DOTS} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: night ? 0.6 : 1 }]} resizeMode="repeat" />
+  </>
 )
+
+// A section title as on a lab sheet (Lita, 2026-11-18): the title, then a fine rule running to the edge
+// with a small + at its end. Same text style as before; the rule takes the title's colour, faded.
+export function LabSection({ style, children, ...props }) {
+  const flat = StyleSheet.flatten(style) || {}
+  const { marginTop, marginBottom, marginVertical, margin, color, ...text } = flat
+  const box = { marginTop: marginTop ?? marginVertical ?? margin, marginBottom: marginBottom ?? marginVertical ?? margin }
+  const tone = color || LIGHT_COLORS.muted
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, box]}>
+      <Text {...props} style={[text, { color: tone, flexShrink: 1 }]}>{children}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: tone, opacity: 0.28 }} />
+      <Text style={{ color: tone, opacity: 0.55, fontSize: 13, lineHeight: 14, marginLeft: -6 }}>+</Text>
+    </View>
+  )
+}
+
+// Notches every 10 % laid over any progress track, so every bar reads like a ruler (Lita, 2026-11-18).
+// Put it as the last child of the track.
+export const RulerTicks = ({ color = 'rgba(255,255,255,0.8)' }) => (
+  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    {Array.from({ length: 9 }, (_, i) => (
+      <View key={i} style={{ position: 'absolute', left: `${(i + 1) * 10}%`, top: 0, bottom: 0, width: 1.5, marginLeft: -0.75, backgroundColor: color }} />
+    ))}
+  </View>
+)
+
+// The lab loader (Lita, 2026-11-18): a fine line with a bright segment sweeping it, like on skynkod.com,
+// and the label in small spaced capitals, instead of a spinning wheel.
+export function LabLoader({ label, color = LIGHT_COLORS.primary, textColor = LIGHT_COLORS.muted, width = 140 }) {
+  const run = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(run, { toValue: 1, duration: 1200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }))
+    loop.start()
+    return () => loop.stop()
+  }, [run])
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel={label} style={{ alignItems: 'center', gap: 12 }}>
+      <View style={{ width, height: 2, borderRadius: 2, backgroundColor: LIGHT_COLORS.accent, opacity: 0.9, overflow: 'hidden' }}>
+        <Animated.View style={{ width: width * 0.32, height: 2, borderRadius: 2, backgroundColor: color, transform: [{ translateX: run.interpolate({ inputRange: [0, 1], outputRange: [-width * 0.32, width] }) }] }} />
+      </View>
+      {label ? <Text style={{ ...GFW(600), fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: textColor, fontVariant: ['tabular-nums'] }}>{label}</Text> : null}
+    </View>
+  )
+}
 
 // A glass card.
 export const Glass = ({ C, night, style, children }) => (
@@ -105,7 +155,8 @@ const styles = StyleSheet.create({
 const FAMILY = { 400: 'Inter_400Regular', normal: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold', 800: 'Inter_700Bold', 900: 'Inter_700Bold', bold: 'Inter_700Bold' }
 export const GFW = w => ({ fontFamily: FAMILY[w] || FAMILY[400] })
 // The app's type scale, in Inter.
-export const GTYPE = Object.fromEntries(Object.entries(TYPE).map(([k, { fontWeight, ...rest }]) => [k, { ...rest, ...GFW(fontWeight) }]))
+// Figures of equal width everywhere, like on an instrument, and the small capitals spaced a little wider (the lab look, 2026-11-18).
+export const GTYPE = Object.fromEntries(Object.entries(TYPE).map(([k, { fontWeight, ...rest }]) => [k, { ...rest, ...GFW(fontWeight), fontVariant: ['tabular-nums'], ...(k === 'overline' ? { letterSpacing: 1.6 } : null) }]))
 
 // Wraps a screen in the glossy universe: the shared components (Screen, Card,
 // Button, Input…) read these colours and draw glass, the photo-like backdrop

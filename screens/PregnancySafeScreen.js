@@ -5,7 +5,7 @@ import { Screen, Card, useColors } from '../components/ui'
 import { useT } from '../utils/LanguageContext'
 import { INGREDIENTS, PREGNANCY_DETAIL, PREGNANCY_ALTERNATIVES } from '../utils/ingredients-guide'
 import { SPACING } from '../utils/theme'
-import { GTYPE, GFW } from '../components/glossy'
+import { GTYPE, GFW, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 // "What's safe for you now", for the pregnancy and breastfeeding mode. The
@@ -31,17 +31,17 @@ export default function PregnancySafeScreen({ navigation }) {
 
   return (
     <Screen back title={t('What’s safe for you now')} subtitle={t('Pregnancy and breastfeeding')}>
-      <Text style={[styles.section, { color: colors.muted }]}>{t('BEST AVOIDED')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('BEST AVOIDED')}</LabSection>
       <Card padded={false} style={styles.card}>
         {avoid.map(i => <Row key={i.id} item={i} icon="close-circle-outline" tone={colors.danger} text={PREGNANCY_DETAIL[i.id] || 'Not recommended while pregnant or breastfeeding.'} />)}
       </Card>
 
-      <Text style={[styles.section, { color: colors.muted }]}>{t('ASK YOUR DOCTOR FIRST')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('ASK YOUR DOCTOR FIRST')}</LabSection>
       <Card padded={false} style={styles.card}>
         {ask.map(i => <Row key={i.id} item={i} icon="help-circle-outline" tone={colors.warning} text="Low strengths in skincare are generally considered fine for a limited time, but peels and high strengths are not." />)}
       </Card>
 
-      <Text style={[styles.section, { color: colors.muted }]}>{t('GOOD ALTERNATIVES')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('GOOD ALTERNATIVES')}</LabSection>
       <Card padded={false} style={styles.card}>
         {safe.map(i => <Row key={i.id} item={i} icon="checkmark-circle-outline" tone={colors.success} text={i.what} />)}
       </Card>

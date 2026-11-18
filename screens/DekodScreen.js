@@ -19,7 +19,7 @@ import { syncSmartReminders } from '../utils/notifications'
 import { track } from '../utils/analytics'
 import { SPACING, liveStyles } from '../utils/theme'
 import { useTheme } from '../utils/ThemeContext'
-import { GTYPE, GFW } from '../components/glossy'
+import { GTYPE, GFW, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 const LABEL = 'Dekod · Premium'
@@ -441,7 +441,7 @@ export default function DekodScreen({ navigation }) {
 
         {history.length > 1 ? (
           <>
-            <Text style={[styles.section, { color: P.primary }]}>{t('Your evolution')}</Text>
+            <LabSection style={[styles.section, { color: P.primary }]}>{t('Your evolution')}</LabSection>
             <View style={{ gap: SPACING.sm }}>
               {compareScans(splitScans(history).from, splitScans(history).to).map(row => {
                 const p = DEKOD_POINTS.find(x => x.key === row.key)
@@ -469,7 +469,7 @@ export default function DekodScreen({ navigation }) {
           </>
         ) : null}
 
-        <Text style={[styles.section, { color: P.primary }]}>{t('History')}</Text>
+        <LabSection style={[styles.section, { color: P.primary }]}>{t('History')}</LabSection>
         <View style={{ gap: SPACING.sm }}>
           {history.map(h => (
             <Pressable key={h.id} onPress={() => { tap(); setViewing(h) }} style={styles.row}>

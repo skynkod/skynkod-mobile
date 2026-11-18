@@ -10,7 +10,7 @@ import { trackArticle } from '../utils/journey';
 import { getArticle, SECTIONS, ARTICLES } from '../utils/encyclopedia';
 import { getIngredient } from '../utils/ingredients-guide';
 import { SPACING, RADIUS } from '../utils/theme';
-import { GTYPE, GFW, glassCard } from '../components/glossy';
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy';
 import FeatureIcon from '../components/FeatureIcon'
 
 // One Skyncyclopedia article.
@@ -48,7 +48,7 @@ export default function ArticleScreen({ navigation, route }) {
 
       {ingredients.length ? (
         <>
-          <Text style={[styles.label, { color: colors.muted }]}>{t('INGREDIENTS IN THIS ARTICLE')}</Text>
+          <LabSection style={[styles.label, { color: colors.muted }]}>{t('INGREDIENTS IN THIS ARTICLE')}</LabSection>
           <View style={styles.chips}>
             {ingredients.map(i => (
               <Pressable key={i.id} onPress={() => navigation.navigate('Ingredient', { id: i.id })} style={[styles.chip, { backgroundColor: colors.primarySoft }]}>
@@ -73,7 +73,7 @@ export default function ArticleScreen({ navigation, route }) {
 
       {related.length ? (
         <>
-          <Text style={[styles.label, { color: colors.muted }]}>{t('KEEP READING')}</Text>
+          <LabSection style={[styles.label, { color: colors.muted }]}>{t('KEEP READING')}</LabSection>
           {related.map(a => (
             <Pressable key={a.id} onPress={() => navigation.navigate('Article', { id: a.id })} style={[styles.row, { ...glassCard(colors), borderColor: colors.border }]}>
               <FeatureIcon name={a.icon} size={18} color={colors.primary} />

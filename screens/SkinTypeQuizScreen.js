@@ -6,7 +6,7 @@ import { logError } from '../utils/errorLogger'
 import { SKIN_TYPES } from '../utils/constants'
 import { Screen, Card, Button, useColors } from '../components/ui'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW } from '../components/glossy'
+import { GTYPE, GFW, RulerTicks } from '../components/glossy'
 
 const QUESTIONS = [
   {
@@ -108,6 +108,7 @@ export default function SkinTypeQuizScreen({ route }) {
     <Screen back>
       <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
         <View style={[styles.progressFill, { backgroundColor: colors.primary, width: `${((current + 1) / QUESTIONS.length) * 100}%` }]} />
+        <RulerTicks />
       </View>
       <Text style={[GTYPE.overline, { color: colors.primary, marginTop: SPACING.xl }]}>{`Question ${current + 1} of ${QUESTIONS.length}`}</Text>
       <Text style={[styles.headline, { color: colors.text }]}>{q.question}</Text>

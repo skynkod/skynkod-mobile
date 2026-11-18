@@ -13,7 +13,7 @@ import { layerRoutine } from '../utils/layering'
 import { DAY_LABELS } from '../utils/routine-checks'
 import { logError } from '../utils/errorLogger'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW } from '../components/glossy'
+import { GTYPE, GFW, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 const LAYER_LABEL = { cleanser: 'Cleanse', spot: 'Spot treatment', exfoliant: 'Exfoliate', toner: 'Tone', essence: 'Essence', serum: 'Treat', eye: 'Eyes', oil: 'Face oil', moisturizer: 'Moisturize', mask: 'Mask', 'sleeping mask': 'Sleeping mask', sunscreen: 'Protect' }
@@ -89,7 +89,7 @@ export default function LayeringScreen({ route }) {
 
       {guide.nights ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('YOUR EVENINGS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('YOUR EVENINGS')}</LabSection>
           <Card padded={false} style={{ paddingHorizontal: SPACING.lg }}>
             {WEEK.map(day => guide.nights.find(n => n.day === day)).map((n, i) => (
               <View key={n.day} style={[styles.night, i < 6 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>

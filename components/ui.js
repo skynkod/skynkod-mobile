@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons'
 import FeatureIcon from './FeatureIcon'
 import { useTheme } from '../utils/ThemeContext'
 import { SPACING, RADIUS, TYPE } from '../utils/theme'
-import { GlossyBackdrop, GTYPE, GFW, glassBubble, GlossyFill } from './glossy'
+import { GlossyBackdrop, GTYPE, GFW, glassBubble, GlossyFill, LabLoader } from './glossy'
 import { KodaFace } from './Koda'
 
 // Inside a GlossyScope (audit 2026-10-28): Inter, glass and the glossy button.
@@ -169,8 +169,7 @@ export function LoadingView({ label }) {
   const { T, fw } = look(theme)
   return (
     <View style={[styles.center, { backgroundColor: colors.bg }]}>
-      <ActivityIndicator size="large" color={colors.primary} />
-      {label ? <Text style={[T.caption, { color: colors.muted, marginTop: SPACING.md }]}>{label}</Text> : null}
+      <LabLoader label={label} color={colors.primary} textColor={colors.muted} />
     </View>
   )
 }
@@ -206,6 +205,11 @@ export function SectionHeader({ title, action, onAction, style }) {
   return (
     <View style={[styles.sectionHeader, style]}>
       <Text style={[T.subheading, { color: colors.text }]}>{title}</Text>
+      {/* A fine rule runs to the edge with a small + at its end, like a lab sheet (2026-11-18) */}
+      <View style={styles.sectionRule}>
+        <View style={{ flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.accent || colors.border, opacity: 0.7 }} />
+        <Text style={{ color: colors.accent || colors.muted, fontSize: 13, lineHeight: 14, marginLeft: 2 }}>+</Text>
+      </View>
       {action ? (
         <Pressable onPress={onAction} hitSlop={8}>
           <Text style={[T.caption, { color: colors.primary, ...fw('700') }]}>{action}</Text>
@@ -426,6 +430,12 @@ export function ProgressBar({ value = 0, color, style, height = 8 }) {
   return (
     <View style={[{ height, borderRadius: height, backgroundColor: colors.surface, overflow: 'hidden' }, style]}>
       <View style={{ width: `${pct}%`, height: '100%', borderRadius: height, backgroundColor: color || colors.primary }} />
+      {/* Graduated like a ruler: a fine notch every 10 % (2026-11-18) */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+        {Array.from({ length: 9 }, (_, i) => (
+          <View key={i} style={{ position: 'absolute', left: `${(i + 1) * 10}%`, top: 0, bottom: 0, width: 1.5, marginLeft: -0.75, backgroundColor: colors.bg === 'transparent' ? 'rgba(255,255,255,0.75)' : colors.bg, opacity: 0.85 }} />
+        ))}
+      </View>
     </View>
   )
 }
@@ -482,8 +492,9 @@ export function Badge({ label, tone = 'primary' }) {
     danger: [colors.dangerSoft, colors.danger],
   }[tone]
   return (
-    <View style={[styles.badge, { backgroundColor: t[0] }]}>
-      <Text style={[T.overline, { color: t[1], fontSize: 10 }]}>{label}</Text>
+    // A measure, not a sticker: outlined in its colour, figures of equal width (2026-11-18)
+    <View style={[styles.badge, { backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderColor: t[1] }]}>
+      <Text style={[T.overline, { color: t[1], fontSize: 10, fontVariant: ['tabular-nums'] }]}>{label}</Text>
     </View>
   )
 }
@@ -535,6 +546,7 @@ const styles = StyleSheet.create({
   cardPadded: { padding: SPACING.lg },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.md, marginTop: SPACING.sm },
+  sectionRule: { flex: 1, flexDirection: 'row', alignItems: 'center', marginHorizontal: SPACING.md },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.md },
   button: {
     minHeight: 52,

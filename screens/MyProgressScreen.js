@@ -14,7 +14,7 @@ import AskKodaLink from '../components/AskKodaLink'
 import ProgressTabs from '../components/ProgressTabs'
 import { logError } from '../utils/errorLogger'
 import { SPACING } from '../utils/theme'
-import { GTYPE, GFW, GlossyFill } from '../components/glossy'
+import { GTYPE, GFW, GlossyFill, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 const TREND = {
@@ -70,7 +70,7 @@ export default function MyProgressScreen({ navigation }) {
       {/* 0 · Her start, the check-in every 2 weeks, and how her skin changed */}
       {track?.status?.started ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('YOUR SKIN BASELINE')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('YOUR SKIN BASELINE')}</LabSection>
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.md }}>
               <View style={[styles.weekBadge, { backgroundColor: colors.primarySoft }]}>
@@ -108,7 +108,7 @@ export default function MyProgressScreen({ navigation }) {
             ) : null}
           </Card>
 
-          <Text style={[styles.section, { color: colors.muted }]}>{t('YOUR PROGRESS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('YOUR PROGRESS')}</LabSection>
           <PremiumBlur locked={premium === false} title="See how each concern changed" text="Your breakouts, redness, dryness and shine, in numbers, and what may have helped.">
             <Card>
               {track.changes.length ? track.changes.map(c => {
@@ -154,7 +154,7 @@ export default function MyProgressScreen({ navigation }) {
           : t('What does my progress mean, and what should I do next?')} />
 
       {/* 1 · Skin mood */}
-      <Text style={[styles.section, { color: colors.muted }]}>{t('YOUR SKIN MOOD')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('YOUR SKIN MOOD')}</LabSection>
       <Card>
         {data.moodTrend ? <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t(TREND[data.moodTrend])}</Text> : <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{t('No check-ins yet.')}</Text>}
         <View style={{ marginTop: SPACING.md, alignItems: 'center' }}>
@@ -175,7 +175,7 @@ export default function MyProgressScreen({ navigation }) {
       </Card>
 
       {/* 2 · Regularity */}
-      <Text style={[styles.section, { color: colors.muted }]}>{t('YOUR ROUTINES')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('YOUR ROUTINES')}</LabSection>
       <Card>
         <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('{n} routines done in 4 weeks', { n: data.routinesDone })}</Text>
         <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 2 }]}>{t('Full dot: morning and evening · half: one of them')}</Text>
@@ -195,7 +195,7 @@ export default function MyProgressScreen({ navigation }) {
       {/* 3 · Problems that come back */}
       {data.concerns.length ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>{t('YOUR SKIN CONCERNS')}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t('YOUR SKIN CONCERNS')}</LabSection>
           <Card padded={false} style={{ paddingHorizontal: SPACING.lg }}>
             {data.concerns.map((c, i) => {
               const better = c.now < c.before
@@ -216,7 +216,7 @@ export default function MyProgressScreen({ navigation }) {
       {/* 4 · Dekod, if she scans */}
       {data.dekod ? (
         <>
-          <Text style={[styles.section, { color: colors.muted }]}>DEKOD</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>DEKOD</LabSection>
           <Card padded={false} style={{ paddingHorizontal: SPACING.lg }}>
             {data.dekod.rows.map((r, i) => (
               <View key={r.key} style={[styles.row, i < data.dekod.rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>

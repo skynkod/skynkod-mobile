@@ -10,7 +10,7 @@ import { logError } from '../utils/errorLogger'
 import { track } from '../utils/analytics'
 import { SPACING, RADIUS } from '../utils/theme'
 import ProgressTabs from '../components/ProgressTabs'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 const INSIDE = [
@@ -60,7 +60,7 @@ export default function SkinReportScreen() {
         ))}
         <Text style={[GTYPE.caption, { color: colors.muted, marginTop: SPACING.md, lineHeight: 17 }]}>{t('Only what you logged in Skynkod. It’s not a diagnosis: your dermatologist decides.')}</Text>
       </Card>
-      <Text style={[styles.section, { color: colors.muted }]}>{t('YOUR QUESTIONS FOR THE APPOINTMENT')}</Text>
+      <LabSection style={[styles.section, { color: colors.muted }]}>{t('YOUR QUESTIONS FOR THE APPOINTMENT')}</LabSection>
       <TextInput value={questions} onChangeText={setQuestions} multiline editable={!!premium}
         placeholder={t('Can I keep using retinol with my treatment?')} placeholderTextColor={colors.muted}
         style={[styles.input, { ...glassCard(colors), borderColor: colors.border, color: colors.text }]} />

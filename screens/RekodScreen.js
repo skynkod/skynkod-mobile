@@ -27,7 +27,7 @@ import { getActivePlan } from '../utils/emergency-state'
 import { isReactiveState, stateLabel, currentSkinState, REACTIVE as REACTIVE_STATES } from '../utils/skin-state'
 import { prioritiesOf } from '../utils/skin-quiz'
 import { syncSmartReminders } from '../utils/notifications'
-import { GTYPE, GFW, glassBubble, GlossyFill, PageBackdrop, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassBubble, GlossyFill, PageBackdrop, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 import {
   GOALS, NIGHTS, nightInfo, goalOf, goalsTitle, weekOf, weekPattern, checkInDue,
@@ -882,7 +882,7 @@ export default function RekodScreen({ navigation }) {
           </View>
         ) : null}
 
-        <Text style={[styles.section, { color: C.muted }]}>WHAT YOU'LL DO</Text>
+        <LabSection style={[styles.section, { color: C.muted }]}>WHAT YOU'LL DO</LabSection>
         <View style={[styles.tileRow, { ...glassCard(C) }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
             <FeatureIcon name="sunny-outline" size={17} color={C.primary} />
@@ -922,7 +922,7 @@ export default function RekodScreen({ navigation }) {
           </View>
         ) : null}
 
-        <Text style={[styles.section, { color: C.muted }]}>WHAT TO EXPECT</Text>
+        <LabSection style={[styles.section, { color: C.muted }]}>WHAT TO EXPECT</LabSection>
         {[
           ['Weeks 1 and 2', 'Your skin gets used to the routine. Gentle, no rush.'],
           activesFrom && activesFrom < total ? [`From week ${activesFrom}`, 'Your actives increase step by step, only if your skin is fine.'] : null,
@@ -945,7 +945,7 @@ export default function RekodScreen({ navigation }) {
           <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>What skincare can and can’t do, and the treatments to ask about ›</Text>
         </Pressable>
 
-        <Text style={[styles.section, { color: C.muted }]}>YOUR PRODUCTS</Text>
+        <LabSection style={[styles.section, { color: C.muted }]}>YOUR PRODUCTS</LabSection>
         <View style={[styles.tileRow, { ...glassCard(C) }]}>
           <Text style={[GTYPE.body, { color: C.text }]}>{kept ? `${kept} of your own product${kept > 1 ? 's are' : ' is'} kept.` : answers.productPref === 'new' ? 'We suggest a product for each step.' : 'None of your products fits these steps yet: we suggest one for each.'}</Text>
           <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2 }]}>Every product is checked against your skin. No brand pays to be suggested.</Text>

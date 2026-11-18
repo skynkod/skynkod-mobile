@@ -14,7 +14,7 @@ import { CATEGORIES, TIERS, TIER_ORDER, LEVELS, LEVEL_TIERS } from '../utils/jou
 import { shareSkynkod } from '../utils/share'
 import { logError } from '../utils/errorLogger'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW } from '../components/glossy'
+import { GTYPE, GFW, LabSection, RulerTicks } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 const TESTERS = ['djedidilita@gmail.com']
@@ -136,7 +136,7 @@ export default function MySkinJourneyScreen() {
             if (!list.length) return null
             return (
               <View key={cat.id} style={{ marginBottom: SPACING.lg }}>
-                <Text style={[styles.section, { color: colors.text }]}>{t(cat.title).toUpperCase()}</Text>
+                <LabSection style={[styles.section, { color: colors.text }]}>{t(cat.title).toUpperCase()}</LabSection>
                 <Text style={[GTYPE.caption, { color: colors.muted, fontStyle: 'italic', marginBottom: SPACING.sm }]}>{t(cat.subtitle)}</Text>
                 <View style={styles.grid}>{list.map(badgeTile)}</View>
               </View>
@@ -158,7 +158,7 @@ export default function MySkinJourneyScreen() {
             </Card>
           ) : null}
 
-          <Text style={[styles.section, { color: colors.text, marginTop: SPACING.xl }]}>{t('THIS WEEK’S CHALLENGES')}</Text>
+          <LabSection style={[styles.section, { color: colors.text, marginTop: SPACING.xl }]}>{t('THIS WEEK’S CHALLENGES')}</LabSection>
           {data.challenges.length ? (
             <>
               <Text style={[GTYPE.caption, { color: colors.muted, marginBottom: SPACING.sm }]}>
@@ -187,7 +187,7 @@ export default function MySkinJourneyScreen() {
 
           {data.nextSteps.length ? (
             <>
-              <Text style={[styles.section, { color: colors.text, marginTop: SPACING.xl }]}>{t('NEXT STEPS')}</Text>
+              <LabSection style={[styles.section, { color: colors.text, marginTop: SPACING.xl }]}>{t('NEXT STEPS')}</LabSection>
               <Card padded={false} style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.sm }}>
                 {data.nextSteps.map((s, i) => (
                   <Pressable key={s.badge.id} onPress={() => setDetail(data.badges.find(b => b.id === s.badge.id))} style={[styles.row, i < data.nextSteps.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
@@ -248,7 +248,7 @@ export default function MySkinJourneyScreen() {
           <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: SPACING.xxxl }}>
             {LEVEL_TIERS.map(tier => (
               <View key={tier.id} style={{ marginBottom: SPACING.xl }}>
-                <Text style={[styles.section, { color: colors.text }]}>{t(tier.name).toUpperCase()}</Text>
+                <LabSection style={[styles.section, { color: colors.text }]}>{t(tier.name).toUpperCase()}</LabSection>
                 <Text style={[GTYPE.caption, { color: colors.muted, fontStyle: 'italic', marginBottom: SPACING.sm }]}>{t('Levels {a}–{b}', { a: tier.levels[0], b: tier.levels[1] })} · {t(tier.description)}</Text>
                 {LEVELS.filter(l => l.level >= tier.levels[0] && l.level <= tier.levels[1]).map(l => {
                   const reached = level.level >= l.level
@@ -287,6 +287,7 @@ export default function MySkinJourneyScreen() {
                   <Text style={[styles.detailCount, { color: ts.soft }]}>{detail.earned ? detail.target : detail.value}/{detail.target}</Text>
                   <View style={[styles.bar, { backgroundColor: detail.tier === 'legendary' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }]}>
                     <View style={{ width: `${(detail.earned ? 1 : detail.value / detail.target) * 100}%`, height: '100%', borderRadius: 4, backgroundColor: ts.bar }} />
+                    <RulerTicks />
                   </View>
                 </View> : null}
                 <View style={[styles.status, detail.earned || detail.value > 0 ? { backgroundColor: ts.bar } : { borderWidth: 1, borderColor: ts.soft }]}>

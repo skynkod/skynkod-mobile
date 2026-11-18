@@ -15,7 +15,7 @@ import { recordPrice, requestProduct, getPriceStats, STORES } from '../utils/com
 import { currencySymbol } from '../utils/currency';
 import { logError } from '../utils/errorLogger';
 import { SPACING, RADIUS } from '../utils/theme';
-import { GTYPE, GFW, glassCard, glassBubble, GlossyFill } from '../components/glossy';
+import { GTYPE, GFW, glassCard, glassBubble, GlossyFill, LabSection, RulerTicks } from '../components/glossy';
 import FeatureIcon from '../components/FeatureIcon'
 
 const firstOfMonth = d => new Date(d.getFullYear(), d.getMonth(), 1);
@@ -230,6 +230,7 @@ export default function BudgetScreen({ navigation }) {
           <>
             <View style={[styles.track, { backgroundColor: colors.primarySoft }]}>
               <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: spent > budget ? colors.danger : colors.accent }]} />
+              <RulerTicks />
             </View>
             <Pressable onPress={() => { setBudgetInput(String(budget)); setBudgetSheet(true); }} style={{ alignSelf: 'flex-end', marginTop: 6 }} hitSlop={8}>
               <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{formatMAD(budget)} {t('budget')} <Ionicons name="pencil" size={11} color={colors.muted} /></Text>
@@ -272,6 +273,7 @@ export default function BudgetScreen({ navigation }) {
               <Text style={[GTYPE.caption, { color: colors.text, width: 92 }]}>{t(CATEGORY_LABELS[cat] || cat)}</Text>
               <View style={[styles.catTrack, { backgroundColor: colors.primarySoft }]}>
                 <View style={[styles.catFill, { width: `${(total / spent) * 100}%`, backgroundColor: colors.accent }]} />
+                <RulerTicks />
               </View>
               <Text style={[GTYPE.caption, { color: colors.textSecondary, width: 70, textAlign: 'right' }]}>{formatMAD(total)}</Text>
             </View>
@@ -318,7 +320,7 @@ export default function BudgetScreen({ navigation }) {
 
       {/* Purchases of the month */}
       <View style={styles.cardHead}>
-        <Text style={[styles.section, { color: colors.muted }]}>{isCurrent ? t('PURCHASES THIS MONTH') : t('PURCHASES')}</Text>
+        <LabSection style={[styles.section, { color: colors.muted }]}>{isCurrent ? t('PURCHASES THIS MONTH') : t('PURCHASES')}</LabSection>
         <Pressable onPress={openAdd} hitSlop={8}>
           <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>+ {t('Add purchase')}</Text>
         </Pressable>

@@ -11,7 +11,7 @@ import { getIngredient, findIngredients, productMatch, badgeText, badgeTone, isU
 import { getSituation, NEEDS } from '../utils/emergency-plans'
 import { logError } from '../utils/errorLogger'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 
 // Product ideas for one day of an Emergency plan: what the user already owns
 // first, then the best-suited options. Never a product that's wrong for them.
@@ -99,7 +99,7 @@ export default function SuggestionsScreen({ navigation, route }) {
       {!sections ? <ActivityIndicator color={colors.primary} style={{ marginTop: SPACING.xl }} /> : null}
       {sections?.map(section => (
         <View key={section.key} style={{ marginTop: SPACING.lg }}>
-          <Text style={[styles.section, { color: colors.muted }]}>{t(section.label).toUpperCase()}</Text>
+          <LabSection style={[styles.section, { color: colors.muted }]}>{t(section.label).toUpperCase()}</LabSection>
           {section.fromShelf.length ? (
             <>
               <Text style={[GTYPE.caption, { color: colors.success, ...GFW('700'), marginBottom: 6 }]}>{t('From your shelf, no need to buy')}</Text>
