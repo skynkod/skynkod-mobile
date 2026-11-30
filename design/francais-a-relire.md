@@ -2,19 +2,13 @@
 
 Les textes qu'on voit le plus, écran par écran. Si une phrase sonne mal, dis-moi laquelle et comment tu la dirais.
 
-## 5 choix à faire
+## Choix faits (Lita, 30 nov. 2026)
 
-1. **Le badge « Contributeur officiel »** est au masculin. Tu préfères :
-   - « Contributeur officiel » (on garde) ;
-   - « Contribution officielle » (neutre) ;
-   - « Membre contributeur ».
-2. **« Check-in »** (le petit point du matin sur ta peau) est resté en anglais : « Check-in fait · Bien ». Tu préfères :
-   - « Check-in » ;
-   - « Point du jour » ;
-   - « Bilan du matin ».
-3. **« Dois-je l'acheter ? »** (titre sur la page produit) et **« Je l'achète ? »** (page Premium) disent la même chose de deux façons. On garde laquelle ?
-4. **Les noms de marque restés en anglais** : « Skyn Journey », « Skyn Profile », « Skyncyclopedia ». Tu les gardes comme ça ?
-5. **Le Maroc apparaît encore 2 fois dans l'encyclopédie** (en anglais aussi) : « les rituels du monde, en commençant par le Maroc » et « le mélasma, fréquent sur les peaux marocaines et foncées ». On enlève le Maroc (« peaux mates et foncées », « les rituels du monde ») ?
+1. Badge : « Membre contributeur ».
+2. « Check-in » reste en anglais.
+3. « Je l'achète ? » partout.
+4. « Skyn Journey », « Skyn Profile », « Skyncyclopedia » restent en anglais.
+5. Les 2 phrases de l'encyclopédie qui parlent du Maroc restent comme elles sont.
 
 ## Inscription
 
@@ -65,7 +59,7 @@ Les textes qu'on voit le plus, écran par écran. Si une phrase sonne mal, dis-m
 - 100 % SÛR POUR TA PEAU
 - Contient : beurre de karité, à éviter pour toi
 - À éviter · À surveiller · Pas pour l'instant
-- DOIS-JE L'ACHETER ? Garde ton argent. · Plutôt non · À toi de voir
+- JE L'ACHÈTE ? Garde ton argent. · Plutôt non · À toi de voir
 - Grâce à toi, ce produit est maintenant dans Skynkod pour tout le monde.
 
 ## Koda
