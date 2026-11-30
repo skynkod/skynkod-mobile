@@ -147,6 +147,10 @@ export default function DekodScreen({ navigation }) {
     }
   }, []))
 
+  // One scan per tap: a double tap never starts two analyses (audit 2026-11-30).
+  // Declared before the early return below, so the hooks keep the same order.
+  const shooting = useRef(false)
+
   if (premium === undefined || consent === undefined) return <PLoading />
   // Free users get one Dekod to try, once (Lita, 2026-10-23); following the
   // evolution and new scans are Premium.
@@ -163,8 +167,6 @@ export default function DekodScreen({ navigation }) {
     setStage('camera')
   }
 
-  // One scan per tap: a double tap never starts two analyses (audit 2026-11-30).
-  const shooting = useRef(false)
   const shoot = async () => {
     if (shooting.current) return
     shooting.current = true

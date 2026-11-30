@@ -172,7 +172,7 @@ function KodaScreenInner({ route, navigation }) {
             </Pressable>
           ) : null}
           <Text style={[styles.time, { color: isUser ? colors.onPrimary : colors.muted }]}>
-            {new Date(item.timestamp || item.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {new Date(item.timestamp || item.created_at || Date.now()).toLocaleTimeString(language === 'fr' ? 'fr-FR' : [], { hour: '2-digit', minute: '2-digit' })}
           </Text>
         </View>
       </View>
