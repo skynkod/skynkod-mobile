@@ -23,7 +23,7 @@ import { getDekodResults, recentScan, goalsFromDekod, compareScans, checkInFromD
 import { KodaFace } from '../components/Koda'
 import { isIntroHidden } from '../components/PremiumSpace'
 import { usePremium } from '../components/PremiumLock'
-import { isPremiumUser } from '../utils/premium'
+import { isPremiumUser, openPeriod } from '../utils/premium'
 import { getActivePlan } from '../utils/emergency-state'
 import { isReactiveState, stateLabel, currentSkinState, REACTIVE as REACTIVE_STATES } from '../utils/skin-state'
 import { prioritiesOf } from '../utils/skin-quiz'
@@ -80,7 +80,8 @@ function Shell({ navigation, overline, title, subtitle, footer, children, onBack
         ) : <View style={{ width: 26 }} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <Ionicons name="diamond" size={12} color={C.plum} />
-          <Text style={[GTYPE.overline, { color: C.plum }]}>Rekod · Premium</Text>
+          {/* Version 1: Premium is offered to everyone until the paywall starts (Lita, 2026-11-30) */}
+          <Text style={[GTYPE.overline, { color: C.plum }]}>Rekod · Premium{openPeriod() ? ` · ${t('free until Feb 17')}` : ''}</Text>
         </View>
         {/* A way out inside its steps only: at the tab's own page the tab bar is the way (Lita, 2026-11-09) */}
         {onBack ? (

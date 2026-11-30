@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { SPACING, livePalette, liveStyles } from '../utils/theme'
 import { GTYPE, GFW, PageBackdrop, GlossyFill, LabLoader } from './glossy'
 import { useT } from '../utils/LanguageContext'
+import { openPeriod } from '../utils/premium'
 
 // The space shared by Skynkod's Premium features (same look as Rekod): light
 // and calm like the rest of the app, deep plum for what is Premium, a close
@@ -31,7 +32,8 @@ export function PremiumShell({ label, overline, title, subtitle, footer, childre
         ) : <View style={{ width: 26 }} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <Ionicons name="diamond" size={12} color={P.plum} />
-          <Text style={[GTYPE.overline, { color: P.plum }]}>{t(label)}</Text>
+          {/* Version 1: Premium is offered to everyone until the paywall starts (Lita, 2026-11-30) */}
+          <Text style={[GTYPE.overline, { color: P.plum }]}>{t(label)}{openPeriod() ? ` · ${t('free until Feb 17')}` : ''}</Text>
         </View>
         {/* A way out inside its steps only: at the tab's own page the tab bar is the way (Lita, 2026-11-09) */}
         {onBack ? (

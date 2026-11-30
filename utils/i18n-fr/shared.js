@@ -2,6 +2,7 @@
 // so it settles the few places where two translations differed (2026-11-30).
 export default {
   'Not now': 'Pas maintenant',
+  'free until Feb 17': 'offert jusqu’au 17 fév.',
   'None': 'Aucun',
   'Couldn’t save': 'Impossible d’enregistrer',
   'Almost there': 'On y est presque',
