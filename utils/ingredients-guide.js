@@ -30,7 +30,8 @@ export const INGREDIENTS = [
   I('cholesterol', 'Cholesterol', ['cholesterol'], 'Part of the skin barrier; works with ceramides.', ['Dryness', 'Dry', 'Eczema', 'Chapped lips']),
   I('panthenol', 'Panthenol', ['panthenol'], 'Pro-vitamin B5. Soothes, hydrates and helps skin repair.', ['Sensitivity', 'Redness', 'Dryness', 'Sensitive', 'Dry', 'Eczema', 'Rosacea', 'Chapped lips', 'Cracked lip corners', 'Dehydration']),
   I('squalane', 'Squalane', ['squalane'], 'A light, non-greasy oil that softens and protects.', ['Dryness', 'Fine lines', 'Dry', 'Normal', 'Sensitive', 'Chapped lips'], { comedogenic: 1 }),
-  I('urea', 'Urea', ['urea'], 'Hydrates deeply and softens rough, dry patches.', ['Dryness', 'Dry', 'Psoriasis', 'Eczema', 'Dehydration'], { irritancy: 1 }),
+  // Not the formaldehyde-releasing preservatives (diazolidinyl / imidazolidinyl urea), audit 2026-11-30.
+  I('urea', 'Urea', ['urea'], 'Hydrates deeply and softens rough, dry patches.', ['Dryness', 'Dry', 'Psoriasis', 'Eczema', 'Dehydration'], { irritancy: 1, not: /idinyl urea/ }),
   I('betaglucan', 'Beta-glucan', ['beta-glucan', 'beta glucan'], 'Soothes and hydrates; great for reactive skin.', ['Sensitivity', 'Redness', 'Dryness', 'Sensitive', 'Rosacea']),
   I('polyglutamic', 'Polyglutamic acid', ['polyglutamic acid'], 'Holds even more water than hyaluronic acid.', ['Dryness', 'Dry', 'Dehydration']),
   I('allantoin', 'Allantoin', ['allantoin'], 'Soothes and softens irritated skin.', ['Sensitivity', 'Redness', 'Sensitive', 'Eczema']),
@@ -38,7 +39,7 @@ export const INGREDIENTS = [
   I('ectoin', 'Ectoin', ['ectoin'], 'Protects and calms stressed, reactive skin.', ['Sensitivity', 'Redness', 'Sensitive', 'Rosacea']),
   I('petrolatum', 'Petrolatum', ['petrolatum', 'paraffinum liquidum', 'mineral oil'], 'Seals moisture in; very protective for dry, damaged skin.', ['Dryness', 'Dry', 'Eczema', 'Psoriasis', 'Chapped lips', 'Cracked lip corners'], { comedogenic: 1, tags: ['heavy-occlusive'] }),
   I('dimethicone', 'Dimethicone', ['dimethicone'], 'Silky silicone that smooths and protects.', ['Dry', 'Normal'], { comedogenic: 1 }),
-  I('shea', 'Shea butter', ['butyrospermum parkii', 'shea butter'], 'Rich butter that nourishes very dry skin.', ['Dryness', 'Dry', 'Eczema', 'Chapped lips'], { comedogenic: 1, tags: ['fungal-trigger', 'nut'] }),
+  I('shea', 'Shea butter', ['butyrospermum parkii', 'vitellaria paradoxa', 'shea butter'], 'Rich butter that nourishes very dry skin.', ['Dryness', 'Dry', 'Eczema', 'Chapped lips'], { comedogenic: 1, tags: ['fungal-trigger', 'nut'] }),
   I('jojoba', 'Jojoba oil', ['simmondsia chinensis'], 'Light oil close to skin\'s own sebum.', ['Dry', 'Combination'], { comedogenic: 2, tags: ['fungal-trigger'] }),
   I('rosehip', 'Rosehip oil', ['rosa canina', 'rosa moschata', 'rosa rubiginosa'], 'Nourishing oil that helps with marks and fine lines.', ['Fine lines', 'Dark spots', 'Dry'], { comedogenic: 1, tags: ['fungal-trigger'] }),
 
@@ -61,20 +62,22 @@ export const INGREDIENTS = [
   I('zinc', 'Zinc PCA', ['zinc pca', 'zinc gluconate'], 'Helps regulate oil and calm breakouts.', ['Acne', 'Oily', 'Large pores', 'Inflammatory', 'Seborrheic dermatitis']),
   I('zincpyrithione', 'Zinc pyrithione', ['zinc pyrithione'], 'Antifungal; helps fungal acne and flaky, itchy patches.', ['Fungal', 'Seborrheic dermatitis']),
   I('sulfur', 'Sulfur', ['sulfur', 'sulphur'], 'Dries out spots and calms fungal breakouts.', ['Acne', 'Fungal', 'Inflammatory', 'Seborrheic dermatitis', 'Oily'], { irritancy: 2 }),
-  I('salicylic', 'Salicylic acid (BHA)', ['salicylic acid', 'betaine salicylate', 'willow bark'], 'Oil-soluble exfoliant that clears pores and blackheads.', ['Acne', 'Large pores', 'Oily', 'Combination', 'Comedonal', 'Fungal'], { irritancy: 2, tags: ['bha', 'exfoliant', 'pregnancy-care'] }),
-  I('glycolic', 'Glycolic acid (AHA)', ['glycolic acid'], 'Surface exfoliant that smooths texture and boosts glow.', ['Dullness', 'Dark spots', 'Fine lines', 'Normal', 'Oily', 'Melasma'], { irritancy: 3, tags: ['aha', 'exfoliant', 'rosacea-trigger', 'eczema-trigger'] }),
+  I('salicylic', 'Salicylic acid (BHA)', ['salicylic acid', 'betaine salicylate', 'sodium salicylate', 'willow bark'], 'Oil-soluble exfoliant that clears pores and blackheads.', ['Acne', 'Large pores', 'Oily', 'Combination', 'Comedonal', 'Fungal'], { irritancy: 2, tags: ['bha', 'exfoliant', 'pregnancy-care'] }),
+  I('glycolic', 'Glycolic acid (AHA)', ['glycolic acid', 'ammonium glycolate', 'sodium glycolate'], 'Surface exfoliant that smooths texture and boosts glow.', ['Dullness', 'Dark spots', 'Fine lines', 'Normal', 'Oily', 'Melasma'], { irritancy: 3, tags: ['aha', 'exfoliant', 'rosacea-trigger', 'eczema-trigger'] }),
   I('lactic', 'Lactic acid (AHA)', ['lactic acid'], 'A gentler AHA that exfoliates while hydrating.', ['Dullness', 'Dryness', 'Dark spots', 'Dry', 'Normal'], { irritancy: 2, tags: ['aha', 'exfoliant'] }),
   I('mandelic', 'Mandelic acid (AHA)', ['mandelic acid'], 'A slow, gentle AHA; good for breakouts and dark marks.', ['Acne', 'Dark spots', 'Dullness', 'Melasma', 'Comedonal'], { irritancy: 1, tags: ['aha', 'exfoliant'] }),
   I('pha', 'PHA', ['gluconolactone', 'lactobionic acid'], 'The gentlest acids: exfoliate with little irritation.', ['Dullness', 'Sensitivity', 'Sensitive'], { tags: ['exfoliant'] }),
   I('azelaic', 'Azelaic acid', ['azelaic acid', 'potassium azeloyl diglycinate'], 'Calms redness, fades marks and helps with breakouts. Safe in pregnancy.', ['Redness', 'Acne', 'Dark spots', 'Sensitivity', 'Rosacea', 'Melasma', 'Inflammatory', 'Comedonal', 'Hormonal'], { irritancy: 1 }),
-  I('retinol', 'Retinol', ['retinol', 'retinal', 'retinyl', 'hydroxypinacolone retinoate', 'retinoate', 'adapalene', 'tretinoin'], 'Vitamin A. Speeds cell renewal for smoother skin, fewer lines and clearer pores.', ['Fine lines', 'Acne', 'Dark spots', 'Large pores', 'Oily', 'Normal', 'Comedonal', 'Inflammatory', 'Hormonal', 'Dark circles'], { irritancy: 3, tags: ['retinoid', 'pregnancy-avoid', 'eczema-trigger', 'rosacea-trigger'] }),
+  I('retinol', 'Retinol', ['retinol', 'retinal', 'retinyl', 'hydroxypinacolone retinoate', 'retinoate', 'retinoic acid', 'adapalene', 'tretinoin', 'tazarotene', 'trifarotene'], 'Vitamin A. Speeds cell renewal for smoother skin, fewer lines and clearer pores.', ['Fine lines', 'Acne', 'Dark spots', 'Large pores', 'Oily', 'Normal', 'Comedonal', 'Inflammatory', 'Hormonal', 'Dark circles'], { irritancy: 3, tags: ['retinoid', 'pregnancy-avoid', 'eczema-trigger', 'rosacea-trigger'] }),
   I('bakuchiol', 'Bakuchiol', ['bakuchiol'], 'A plant alternative to retinol, gentler on the skin.', ['Fine lines', 'Sensitivity', 'Sensitive', 'Acne']),
-  I('benzoyl', 'Benzoyl peroxide', ['benzoyl peroxide'], 'Kills acne bacteria; strong but effective on inflamed breakouts.', ['Acne', 'Inflammatory', 'Oily'], { irritancy: 3, tags: ['drying'] }),
+  I('benzoyl', 'Benzoyl peroxide', ['benzoyl peroxide'], 'Kills acne bacteria; strong but effective on inflamed breakouts.', ['Acne', 'Inflammatory', 'Oily'], { irritancy: 3, tags: ['drying', 'pregnancy-care'] }),
   I('vitaminc', 'Vitamin C', ['ascorbic acid', 'ascorbyl', 'ascorbic', 'ascorbate'], 'Antioxidant that brightens, fades dark spots and protects from pollution.', ['Dullness', 'Dark spots', 'Fine lines', 'Normal', 'Combination', 'Melasma', 'Dark circles'], { irritancy: 1 }),
   I('arbutin', 'Alpha-arbutin', ['arbutin'], 'Fades dark spots and evens skin tone.', ['Dark spots', 'Melasma']),
   I('txa', 'Tranexamic acid', ['tranexamic acid'], 'Targets stubborn dark spots, melasma and red marks left by spots.', ['Dark spots', 'Melasma']),
-  I('kojic', 'Kojic acid', ['kojic acid'], 'Brightens and fades dark spots.', ['Dark spots', 'Melasma'], { irritancy: 2 }),
-  I('hydroquinone', 'Hydroquinone', ['hydroquinone'], 'Strong skin lightener, usually on prescription.', ['Melasma', 'Dark spots'], { irritancy: 3, tags: ['pregnancy-avoid'] }),
+  I('kojic', 'Kojic acid', ['kojic'], 'Brightens and fades dark spots.', ['Dark spots', 'Melasma'], { irritancy: 2 }),
+  // A medicine, not skincare: banned in EU and UK cosmetics, prescription only; long use can darken deeper skin for good (audit 2026-11-30).
+  I('hydroquinone', 'Hydroquinone', ['hydroquinone'], 'Strong skin lightener, a prescription medicine.', ['Melasma', 'Dark spots'], { irritancy: 3, tags: ['pregnancy-avoid', 'prescription'] }),
+  I('steroid', 'Corticosteroid', ['clobetasol', 'betamethasone', 'hydrocortisone', 'dexamethasone', 'mometasone', 'fluocinolone'], 'A corticosteroid medicine: only on prescription, never in skincare. Used long, it thins the skin.', [], { irritancy: 0, tags: ['never-cosmetic'] }),
   I('peptides', 'Peptides', ['peptide', 'palmitoyl', 'acetyl hexapeptide', 'matrixyl', 'copper tripeptide'], 'Help skin look firmer and smoother.', ['Fine lines', 'Normal', 'Dry']),
   // The three peptides of the eye-care step (Lita, 2026-10-24), each with its study.
   I('argireline', 'Argireline', ['acetyl hexapeptide-8', 'acetyl hexapeptide-3', 'argireline', 'acetyl octapeptide-3'], 'Softens the look of expression lines, like crow’s feet, by calming the small muscle contractions that crease the skin.', ['Fine lines', 'Normal', 'Dry', 'Combination'], { source: { label: 'Blanes-Mira C et al. A synthetic hexapeptide (Argireline) with antiwrinkle activity. Int J Cosmet Sci 2002', url: 'https://pubmed.ncbi.nlm.nih.gov/18498523/' } }),
@@ -86,26 +89,37 @@ export const INGREDIENTS = [
   I('hydrocolloid', 'Hydrocolloid', ['hydrocolloid'], 'Pimple patches that absorb fluid, protect the spot and stop you picking.', ['Acne', 'Inflammatory']),
 
   // ---------- Sun filters ----------
-  I('zincoxide', 'Zinc oxide (mineral SPF)', ['zinc oxide'], 'Mineral UV filter, gentle on reactive skin.', ['Sensitivity', 'Redness', 'Sensitive', 'Rosacea', 'Melasma', 'Eczema', 'Cracked lip corners']),
-  I('titanium', 'Titanium dioxide (mineral SPF)', ['titanium dioxide'], 'Mineral UV filter, well tolerated.', ['Sensitive', 'Rosacea', 'Melasma']),
+  I('zincoxide', 'Zinc oxide (mineral SPF)', ['zinc oxide', 'ci 77947'], 'Mineral UV filter, gentle on reactive skin.', ['Sensitivity', 'Redness', 'Sensitive', 'Rosacea', 'Melasma', 'Eczema', 'Cracked lip corners']),
+  I('titanium', 'Titanium dioxide (mineral SPF)', ['titanium dioxide', 'ci 77891'], 'Mineral UV filter, well tolerated.', ['Sensitive', 'Rosacea', 'Melasma']),
   I('chemicalspf', 'Chemical UV filters', ['avobenzone', 'butyl methoxydibenzoylmethane', 'octocrylene', 'homosalate', 'octinoxate', 'ethylhexyl methoxycinnamate', 'bemotrizinol', 'bis-ethylhexyloxyphenol', 'ethylhexyl triazone', 'diethylamino hydroxybenzoyl', 'tinosorb', 'uvinul'], 'Absorb UV light; light textures, sometimes sting sensitive eyes.', ['Melasma', 'Dark spots'], { irritancy: 1 }),
 
   // ---------- Watch-outs ----------
   I('fragrance', 'Fragrance', ['parfum', 'fragrance', 'aroma'], 'Adds scent. Not needed by the skin and a common cause of irritation.', [], { irritancy: 3, tags: ['fragrance', 'rosacea-trigger', 'eczema-trigger', 'perioral-trigger'] }),
   I('allergens', 'Fragrance allergens', ['limonene', 'linalool', 'citral', 'citronellol', 'geraniol', 'eugenol', 'isoeugenol', 'coumarin', 'farnesol', 'benzyl salicylate', 'benzyl benzoate', 'benzyl cinnamate', 'cinnamal', 'cinnamyl alcohol', 'hexyl cinnamal', 'amyl cinnamal', 'hydroxycitronellal', 'alpha-isomethyl ionone', 'butylphenyl methylpropional', 'anise alcohol', 'evernia', 'methyl 2-octynoate'], 'Scent molecules on the EU list of common allergens.', [], { irritancy: 2, tags: ['eu-allergen', 'rosacea-trigger', 'eczema-trigger'] }),
-  I('essentialoils', 'Essential oils', ['lavandula', 'citrus aurantium', 'citrus limon', 'citrus sinensis', 'citrus bergamia', 'mentha', 'eucalyptus', 'rosmarinus', 'melaleuca alternifolia', 'tea tree', 'cymbopogon', 'pelargonium', 'ylang', 'cananga'], 'Concentrated plant scents that can sensitize skin.', ['Acne'], { irritancy: 3, tags: ['essential-oil', 'rosacea-trigger', 'eczema-trigger'] }),
+  // Essential oils are fragrance (audit 2026-11-30): only the oils, never the
+  // extracts, waters or seed oils of the same plants. Tea tree has its own entry.
+  I('essentialoils', 'Essential oils', ['lavender oil', 'bergamot oil', 'peppermint oil', 'eucalyptus oil', 'rosemary oil', 'lemon oil', 'orange oil', 'rose oil', 'sandalwood oil', 'ylang ylang oil', 'geranium oil', 'clary sage oil'], 'Concentrated plant scents that can sensitize skin.', [], {
+    irritancy: 3,
+    tags: ['essential-oil', 'rosacea-trigger', 'eczema-trigger', 'pregnancy-care'],
+    test: inci => /\boil\b/.test(inci) && !/seed oil|kernel oil|nut oil|melaleuca/.test(inci)
+      && /lavandula|citrus (aurantium|limon|sinensis|bergamia|paradisi|reticulata|aurantifolia|nobilis)|mentha|eucalyptus|rosmarinus|cymbopogon|pelargonium|ylang|cananga|rosa damascena flower oil|santalum|salvia (sclarea|officinalis)|cinnamomum|eugenia caryophyllus|pogostemon|juniperus|cupressus|origanum|thymus|boswellia|commiphora|cedrus|vetiveria|chamomilla|anthemis|litsea|ocimum/.test(inci),
+  }),
+  I('teatree', 'Tea tree oil', ['melaleuca alternifolia leaf oil', 'melaleuca alternifolia oil', 'tea tree oil'], 'An essential oil with some evidence against spots; it can irritate.', ['Acne', 'Inflammatory'], { irritancy: 2, tags: ['essential-oil', 'rosacea-trigger', 'eczema-trigger'] }),
   // Camphor itself, never "dicamphor" (Terephthalylidene Dicamphor Sulfonic Acid is a UV filter, audit 2026-10-28).
   I('menthol', 'Menthol and cooling agents', ['menthol', 'menthyl'], 'Gives a cooling tingle, which is actually irritation.', [], { irritancy: 3, tags: ['rosacea-trigger', 'eczema-trigger'], test: inci => /(^|[^a-z])camphor/.test(inci) }),
   I('alcohol', 'Drying alcohol', ['alcohol denat', 'sd alcohol', 'isopropyl alcohol'], 'Makes textures light, but can dry out and irritate skin.', [], { irritancy: 2, exact: ['alcohol', 'ethanol'], tags: ['drying-alcohol', 'drying', 'rosacea-trigger', 'eczema-trigger'] }),
   I('witchhazel', 'Witch hazel', ['hamamelis'], 'Astringent; can be drying for sensitive skin.', ['Oily'], { irritancy: 2, tags: ['rosacea-trigger'] }),
+  I('formaldehyde', 'Formaldehyde-releasing preservatives', ['diazolidinyl urea', 'imidazolidinyl urea', 'dmdm hydantoin', 'quaternium-15', '2-bromo-2-nitropropane-1,3-diol', 'bronopol', 'sodium hydroxymethylglycinate'], 'Preservatives that slowly release formaldehyde, among the most common contact allergens.', [], { irritancy: 3, tags: ['eczema-trigger', 'rosacea-trigger'] }),
+  I('sles', 'Sodium laureth sulfate', ['sodium laureth sulfate', 'ammonium laureth sulfate'], 'A foaming agent, milder than SLS but still drying for some.', [], { irritancy: 2, tags: ['eczema-trigger'] }),
   I('sls', 'Sodium lauryl sulfate', ['sodium lauryl sulfate', 'ammonium lauryl sulfate'], 'Harsh foaming agent that can strip and irritate.', [], { irritancy: 4, comedogenic: 2, tags: ['drying', 'eczema-trigger', 'rosacea-trigger'] }),
   I('scrub', 'Physical scrub particles', ['juglans regia shell', 'prunus armeniaca seed powder', 'apricot kernel', 'walnut shell'], 'Rough particles that can cause micro-tears.', [], { irritancy: 3, tags: ['rosacea-trigger'] }),
   I('lanolin', 'Lanolin', ['lanolin', 'adeps lanae'], 'Rich wool wax; very moisturizing but a known allergen for some.', ['Dry', 'Chapped lips'], { comedogenic: 2, tags: ['lanolin'] }),
-  I('nutoils', 'Nut oils', ['prunus amygdalus dulcis', 'macadamia', 'juglans regia seed', 'corylus avellana', 'argania spinosa', 'arachis hypogaea', 'pistacia vera', 'bertholletia excelsa', 'anacardium occidentale'], 'Nourishing oils from nuts.', ['Dry'], { comedogenic: 2, tags: ['nut', 'fungal-trigger'] }),
-  I('coconut', 'Coconut oil', ['cocos nucifera'], 'Rich oil that can clog pores on breakout-prone skin.', ['Dry'], { comedogenic: 4, tags: ['nut', 'fungal-trigger'] }),
-  I('cocoabutter', 'Cocoa butter', ['theobroma cacao'], 'Very rich butter that can clog pores.', ['Dry'], { comedogenic: 4, tags: ['fungal-trigger'] }),
+  I('nutoils', 'Nut oils', ['prunus amygdalus dulcis', 'prunus dulcis', 'macadamia', 'juglans regia', 'corylus avellana', 'argania spinosa', 'arachis hypogaea', 'pistacia vera', 'bertholletia excelsa', 'anacardium occidentale'], 'Nourishing oils from nuts.', ['Dry'], { comedogenic: 2, tags: ['nut', 'fungal-trigger'] }),
+  // The oil, not coconut water or extracts (audit 2026-11-30).
+  I('coconut', 'Coconut oil', ['cocos nucifera oil', 'cocos nucifera kernel oil', 'coconut oil'], 'Rich oil that can clog pores on breakout-prone skin.', ['Dry'], { comedogenic: 4, tags: ['nut', 'fungal-trigger'] }),
+  I('cocoabutter', 'Cocoa butter', ['theobroma cacao seed butter', 'theobroma cacao butter', 'cocoa butter'], 'Very rich butter that can clog pores.', ['Dry'], { comedogenic: 4, tags: ['fungal-trigger'] }),
   I('poreclog', 'Pore-clogging esters', ['isopropyl myristate', 'isopropyl palmitate', 'isopropyl isostearate', 'myristyl myristate', 'myristyl lactate', 'isocetyl stearate', 'ethylhexyl palmitate', 'octyl palmitate', 'laureth-4', 'oleth-3', 'acetylated lanolin'], 'Emollients that are among the most pore-clogging ingredients.', [], { comedogenic: 4, tags: ['fungal-trigger'] }),
-  I('heavyoils', 'Heavier plant oils', ['olea europaea', 'triticum vulgare germ', 'linum usitatissimum', 'glycine soja oil', 'gossypium'], 'Rich oils that can clog pores or feed fungal acne.', ['Dry'], { comedogenic: 3, tags: ['fungal-trigger'] }),
+  I('heavyoils', 'Heavier plant oils', ['olea europaea fruit oil', 'olea europaea oil', 'olive oil', 'triticum vulgare germ oil', 'linum usitatissimum seed oil', 'glycine soja oil', 'gossypium herbaceum seed oil', 'cottonseed oil'], 'Rich oils that can clog pores or feed fungal acne.', ['Dry'], { comedogenic: 3, tags: ['fungal-trigger'] }),
   // Malassezia feeds on C11–C24 fatty acids, their esters and ethoxylates,
   // polysorbates and most plant oils. Known-safe exceptions are excluded.
   I('fungalfood', 'Fungal-acne triggers', [], 'Fatty acids, esters and oils that can feed the yeast behind fungal acne.', [], {
@@ -144,8 +158,16 @@ const positionWeight = (pos, partial) => {
   return 0.3 // tail of the list, usually under 1%
 }
 
-const matchesEntry = (entry, inci) =>
-  entry.match.some(m => inci.includes(m)) || (entry.exact || []).some(e => inci === e) || (entry.test ? entry.test(inci) : false)
+// INCI names often carry brackets ("juglans regia (walnut) seed oil"): each rule
+// reads the name as written and without the brackets (audit 2026-11-30).
+const bareInci = inci => inci.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
+const matchesEntry = (entry, inci) => {
+  if (entry.not && entry.not.test(inci)) return false
+  const bare = bareInci(inci)
+  return entry.match.some(m => inci.includes(m) || bare.includes(m))
+    || (entry.exact || []).some(e => inci === e || bare === e)
+    || (entry.test ? entry.test(inci) || entry.test(bare) : false)
+}
 
 // Guide entries found in a product, each with its best (earliest) position.
 export const findIngredients = (product) => {
@@ -219,6 +241,12 @@ export const PREGNANCY_DETAIL = {
   retinol: 'Vitamin A in high doses can affect a baby\'s development, so doctors advise stopping retinoids (retinol, retinal, adapalene, tretinoin) while pregnant or breastfeeding, even in skincare.',
   hydroquinone: 'A large share of hydroquinone is absorbed through the skin, so it isn\'t recommended while pregnant or breastfeeding.',
 }
+// Pregnancy notes for ingredients that need a word with the doctor, not an outright no (rulebook G3, G4).
+const PREGNANCY_CARE_DETAIL = {
+  salicylic: 'Low-strength salicylic acid in skincare is generally considered fine, but peels and high strengths are not. Check with your doctor or midwife.',
+  benzoyl: 'Benzoyl peroxide is generally accepted while pregnant, but opinions differ. Talk to your doctor or midwife.',
+  essentialoils: 'Some essential oils (clary sage, rosemary, sage…) are best limited while pregnant or breastfeeding. Check with your doctor or midwife.',
+}
 export const PREGNANCY_ALTERNATIVES = {
   retinol: ['azelaic', 'niacinamide', 'vitaminc', 'peptides'],
   hydroquinone: ['azelaic', 'vitaminc', 'niacinamide'],
@@ -226,7 +254,8 @@ export const PREGNANCY_ALTERNATIVES = {
 
 // Animal-derived ingredients, by their INCI names.
 const VEGAN_NO = /lanolin|cera alba|beeswax|\bcera flava|carmine|ci 75470|snail|mucin|\bmel\b|honey|propolis|royal jelly|collagen|elastin|keratin|\bsilk|sericin|lactis|\bmilk|lactose|whey|casein|guanine|squalene|shellac|tallow|\begg\b|ovum/
-const AVOID_TAGS = { Fragrance: ['fragrance'], 'Essential oils': ['essential-oil'], Nuts: ['nut'], Lanolin: ['lanolin'], Alcohol: ['drying-alcohol'] }
+// Essential oils are fragrance too (audit 2026-11-30).
+const AVOID_TAGS = { Fragrance: ['fragrance', 'essential-oil'], 'Essential oils': ['essential-oil'], Nuts: ['nut'], Lanolin: ['lanolin'], Alcohol: ['drying-alcohol'] }
 
 // Rules from the user's own answers: ingredients to avoid and pregnancy.
 // { level: 'avoid' | 'care', text, detail?, alternatives? }
@@ -256,9 +285,16 @@ const personalFlags = (entry, facts) => {
   if (facts.pregnant && has('pregnancy-care')) {
     out.push({
       level: 'care',
+      safety: true,
       text: `Ask your doctor about ${lower} while pregnant or breastfeeding`,
-      detail: 'Low-strength salicylic acid in skincare is generally considered fine, but peels and high strengths are not. Check with your doctor or midwife.',
+      detail: PREGNANCY_CARE_DETAIL[entry.id] || 'Check with your doctor or midwife.',
     })
+  }
+  // Medicines, not skincare (audit 2026-11-30).
+  if (has('never-cosmetic')) out.push({ level: 'avoid', text: `Contains a ${lower}, a medicine that has no place in skincare`, detail: 'Corticosteroids are prescription medicines. In a cream sold as skincare they are illegal, and used for weeks they thin the skin and can cause spots and stretch marks. Ask a doctor or pharmacist.' })
+  if (has('prescription')) {
+    if (facts.deep && !facts.pregnant) out.push({ level: 'avoid', text: `${name} is risky on deeper skin tones`, detail: 'Used for months, hydroquinone can leave a lasting blue-grey darkening (ochronosis), most often on deeper skin. It is banned in EU and UK cosmetics and is a prescription medicine: only with a dermatologist.', alternatives: ['azelaic', 'txa', 'niacinamide', 'vitaminc'] })
+    else out.push({ level: 'care', safety: true, text: `${name} is a prescription medicine`, detail: 'It is banned in EU and UK cosmetics and should be used only with a dermatologist, for a limited time.' })
   }
   return out
 }
@@ -292,12 +328,14 @@ const CONDITION_CHECKS = [
   },
   {
     id: 'rosacea', label: 'rosacea', active: f => f.rosacea,
-    risk: e => ({ alcohol: 3, menthol: 3, essentialoils: 3, scrub: 3, fragrance: 2, witchhazel: 2, glycolic: 2, retinol: 2, sls: 2, allergens: 1 }[e.id] || 0),
+    // AHAs, benzoyl peroxide and pure vitamin C added in the 2026-11-30 audit (NRS: common rosacea irritants).
+    risk: (e, inci) => ({ alcohol: 3, menthol: 3, essentialoils: 3, scrub: 3, fragrance: 2, witchhazel: 2, glycolic: 2, lactic: 2, benzoyl: 2, teatree: 2, retinol: 2, sls: 2, mandelic: 1, allergens: 1, formaldehyde: 1 }[e.id]
+      || (e.id === 'vitaminc' && /^(l-)?ascorbic acid/.test(inci) ? 1 : 0)),
     badge: 'Rosacea trigger', safe: 'Rosacea friendly', effect: 'can trigger rosacea flare-ups',
   },
   {
     id: 'eczema', label: 'eczema', active: f => f.eczema,
-    risk: e => ({ sls: 3, essentialoils: 3, fragrance: 3, alcohol: 2, menthol: 2, glycolic: 2, retinol: 2, allergens: 1 }[e.id] || 0),
+    risk: e => ({ sls: 3, essentialoils: 3, fragrance: 3, formaldehyde: 3, alcohol: 2, menthol: 2, glycolic: 2, retinol: 2, benzoyl: 2, teatree: 2, allergens: 1, salicylic: 1, sles: 1 }[e.id] || 0),
     badge: 'Eczema trigger', safe: 'Eczema friendly', effect: 'can irritate eczema-prone skin',
   },
   {
@@ -376,7 +414,7 @@ export const ingredientFit = (entry, profile) => {
 
 // Lip and eye products sit on their own small area (Lita, 2026-10-25): they're
 // judged on the state of her lips or eye contour, her allergies and pregnancy
-// (and sensitive skin or eczema near the eyes), never on fungal acne, pores or
+// (and sensitive skin or eczema, and perioral dermatitis on the lips), never on fungal acne, pores or
 // oil. Face products leave the eye and lip concerns out.
 const zoneOf = product => (product?.category === 'lip care' ? 'lips' : product?.category === 'eye care' ? 'eyes' : null)
 const zoneFacts = (facts, zone) => {
@@ -385,9 +423,12 @@ const zoneFacts = (facts, zone) => {
   return {
     ...facts,
     mine: facts.mine.filter(c => ZONE_CONCERNS[zone].includes(c)),
-    breakoutProne: false, dry: false, fungal: false, rosacea: false, perioral: false,
-    sensitive: eyes && facts.sensitive,
-    eczema: eyes && facts.eczema,
+    breakoutProne: false, dry: false, fungal: false, rosacea: false,
+    // Lips are checked for irritants too (audit 2026-11-30): fragrance, flavour, menthol
+    // and camphor are the main causes of contact cheilitis; perioral dermatitis sits right there.
+    sensitive: facts.sensitive || (!eyes && facts.mine.some(c => ['Chapped lips', 'Cracked lip corners'].includes(c))),
+    eczema: facts.eczema,
+    perioral: !eyes && facts.perioral,
   }
 }
 
@@ -423,7 +464,7 @@ export const productMatch = (product, profile) => {
   const sunscreen = product?.category === 'sunscreen'
   const name = (product?.name || '').toLowerCase()
   if (sunscreen && facts.outdoors && /spf\s?50|50\+/.test(name)) { benefit += 4; benefits.push({ weight: 1, text: 'High protection for your time outdoors' }) }
-  if (facts.sweat && /\b(gel|fluid|water|aqua|light|matte|mattifying)\b/.test(name)) { benefit += 3; benefits.push({ weight: 0.8, text: 'Light texture, good when you sweat' }) }
+  if (facts.sweat && !rinseOff && /\b(gel|fluid|water|aqua|light|matte|mattifying)\b/.test(name)) { benefit += 3; benefits.push({ weight: 0.8, text: 'Light texture, good when you sweat' }) }
   if (sunscreen && facts.sweat && /water[- ]?resistant|sport/.test(name)) { benefit += 3; benefits.push({ weight: 0.8, text: 'Water-resistant, good when you sweat' }) }
   benefits.sort((a, b) => b.weight - a.weight)
 
@@ -433,8 +474,14 @@ export const productMatch = (product, profile) => {
   for (const { entry } of found) {
     for (const f of personalFlags(entry, facts)) {
       if (f.level === 'avoid') avoid.push({ entry, text: f.text, detail: f.detail, alternatives: f.alternatives || [] })
-      else cares.push({ entry, text: f.text, detail: f.detail, level: 'patch' })
+      else cares.push({ entry, text: f.text, detail: f.detail, level: 'patch', safety: !!f.safety })
     }
+  }
+  // Pregnancy: no high-strength salicylic acid and no peels (rulebook G3, audit 2026-11-30).
+  const bha = found.find(f => f.entry.id === 'salicylic')
+  if (facts.pregnant && bha && (strength >= 3 || /\bpeel/.test(name))) {
+    cares.splice(0, cares.length, ...cares.filter(c => c.entry !== bha.entry))
+    avoid.push({ entry: bha.entry, text: 'Salicylic peels and high strengths are best avoided while pregnant or breastfeeding', detail: 'Low-strength salicylic acid is generally considered fine, but peels and strong salicylic acid are not. Azelaic acid or a gentle AHA are safer choices.', alternatives: ['azelaic', 'lactic', 'mandelic'] })
   }
 
   // Her product preferences (Lita, 2026-10-27): fragrance-free and vegan are hard no's for her.
@@ -445,6 +492,15 @@ export const productMatch = (product, profile) => {
   if (facts.prefs.includes('vegan')) {
     const animal = [...productList(product).full, ...productList(product).key].find(inci => VEGAN_NO.test(inci))
     if (animal) avoid.push({ entry: { id: 'not-vegan', name: animal }, text: `Contains ${animal}, which isn't vegan`, detail: 'You asked for vegan products. This ingredient comes from animals (bees, sheep\'s wool, snails, milk…).', alternatives: [] })
+  }
+
+  // No full list: say what we couldn't check for her safety (pregnancy, allergies), audit 2026-11-30.
+  if (partial) {
+    if (facts.pregnant) cares.push({ entry: { id: 'unchecked-pregnancy', name: 'Pregnancy' }, text: 'Full ingredient list missing, so we can\'t check it\'s safe while pregnant or breastfeeding', detail: 'Check the box, or ask your pharmacist, before using it.', level: 'patch', safety: true })
+    for (const answer of facts.avoid.filter(a => AVOID_TAGS[a])) {
+      if (avoid.some(x => AVOID_TAGS[answer].some(tag => x.entry?.tags?.includes(tag)))) continue
+      cares.push({ entry: { id: `unchecked-${answer}`, name: answer }, text: `Full ingredient list missing, so we can't check for ${answer.toLowerCase()}`, detail: `You told us to avoid ${answer.toLowerCase()}. Check the box before using it.`, level: 'patch', safety: true })
+    }
   }
 
   // Ingredients she typed herself ("Other" at sign-up, 2026-10-27): looked for
@@ -466,7 +522,8 @@ export const productMatch = (product, profile) => {
   const unverified = []
   for (const check of CONDITION_CHECKS.filter(c => c.active(facts))) {
     const hits = found
-      .map(f => ({ ...f, risk: check.risk(f.entry, f.inci || '') }))
+      // A sunscreen is judged as a whole, not on one ester's old rabbit-ear rating (audit 2026-11-30).
+      .map(f => ({ ...f, risk: check.id === 'pores' && sunscreen ? Math.min(1, check.risk(f.entry, f.inci || '')) : check.risk(f.entry, f.inci || '') }))
       .filter(f => f.risk > 0)
     for (const h of hits) {
       const group = ['fungalfood', 'poreclog', 'heavyoils', 'allergens', 'essentialoils', 'nutoils'].includes(h.entry.id)
@@ -544,6 +601,7 @@ export const productMatch = (product, profile) => {
 const STATE_WORDS = { irritated: 'irritated', red: 'red', barrier: 'showing a damaged barrier', overexfoliated: 'over-exfoliated', dehydrated: 'dehydrated', breakout: 'breaking out' }
 const STRONG_FOR_STATE = ['retinol', 'glycolic', 'salicylic', 'lactic', 'mandelic', 'benzoyl', 'scrub']
 const DRYING = ['alcohol', 'sls']
+const IRRITANT_FOR_STATE = ['fragrance', 'menthol', 'alcohol', 'essentialoils', 'teatree', 'sls']
 export const notRightNow = (product, found, skinState) => {
   const states = skinState?.states || []
   if (!states.length || product?.category === 'lip care') return null
@@ -551,7 +609,7 @@ export const notRightNow = (product, found, skinState) => {
   const reactive = states.filter(st => ['irritated', 'red', 'barrier', 'overexfoliated'].includes(st))
   if (reactive.length) {
     const strong = near(STRONG_FOR_STATE)
-    if (strong.length || /\bpeel|exfoli|aha|bha\b/i.test(product?.name || '')) {
+    if (strong.length || /\b(peel|exfoli\w*|aha|bha)\b/i.test(product?.name || '')) {
       const what = strong[0]?.name || 'exfoliating actives'
       return {
         title: 'Not right for you right now',
@@ -559,6 +617,14 @@ export const notRightNow = (product, found, skinState) => {
         detail: `This product contains ${what.toLowerCase()}, which can help your skin goals, but adding it now could irritate your skin more and work against them. Keep it for when your skin feels calm again.`,
         states: reactive,
       }
+    }
+    // Irritants high in the list wait too while the skin is reactive (audit 2026-11-30).
+    const irritant = near(IRRITANT_FOR_STATE, 8)
+    if (irritant.length) return {
+      title: 'Not right for you right now',
+      text: `Your skin is ${STATE_WORDS[reactive[0]]} at the moment`,
+      detail: `This product contains ${irritant[0].name.toLowerCase()}, which can sting and slow down healing. Choose something plain and soothing until your skin feels calm again.`,
+      states: reactive,
     }
   }
   if (states.includes('dehydrated')) {

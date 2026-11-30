@@ -3,6 +3,7 @@
 // no `days` means every day.
 
 import { findIngredients } from './ingredients-guide'
+import { spfOf } from './sunscreen'
 
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -34,7 +35,9 @@ export const activesOf = (product) => {
     exfoliant: strongAcid || product?.category === 'exfoliant' || main.has('scrub'),
     vitaminC: main.has('vitaminc') || /vitamin\s?c\b/.test(name),
     benzoyl: main.has('benzoyl') || /benzoyl/.test(name),
-    spf: product?.category === 'sunscreen' || ids.has('zincoxide') || ids.has('chemicalspf'),
+    // A face sunscreen, or a face product with an SPF on its label: never a lip balm,
+    // and never just a trace of zinc oxide in a cream (audit 2026-11-30).
+    spf: product?.category === 'sunscreen' || (!['lip care', 'eye care'].includes(product?.category) && (spfOf(product) || 0) >= 15),
   }
 }
 
@@ -149,6 +152,37 @@ export const checkRoutine = ({ period, steps, productsById, otherSteps = [], oth
           fix: { stepIndex: move.index, days: daysOf(move.step).filter(d => !daysOf(keep.step).includes(d)) },
         })
       }
+    }
+  }
+
+  // Two retinoids the same day, or a retinoid with benzoyl peroxide (rulebook R7):
+  // too irritating, and benzoyl peroxide breaks tretinoin down (audit 2026-11-30).
+  for (let i = 0; i < retinoids.length; i++) {
+    for (let j = i + 1; j < retinoids.length; j++) {
+      const same = overlap(retinoids[i].step, retinoids[j].step)
+      if (!same.length) continue
+      issues.push({
+        key: `two-retinoids-${retinoids[i].product.id}`,
+        stepIndex: retinoids[j].index,
+        level: 'warning',
+        title: 'Two retinoids on the same day',
+        text: `${retinoids[i].product.name} and ${retinoids[j].product.name} both contain a retinoid (${describeDays(same)}). One is enough: use them on different nights.`,
+        fix: { stepIndex: retinoids[j].index, days: daysOf(retinoids[j].step).filter(d => !daysOf(retinoids[i].step).includes(d)) },
+      })
+    }
+  }
+  for (const r of retinoids) {
+    for (const b of face.filter(i => i.a.benzoyl && i !== r)) {
+      const same = overlap(r.step, b.step)
+      if (!same.length || r.step === b.step) continue
+      issues.push({
+        key: `retinoid-benzoyl-${r.product.id}`,
+        stepIndex: b.index,
+        level: 'warning',
+        title: 'Retinoid and benzoyl peroxide together',
+        text: `Using ${r.product.name} and ${b.product.name} the same day (${describeDays(same)}) irritates, and benzoyl peroxide can break down tretinoin. Use benzoyl peroxide in the morning or on other nights.`,
+        fix: { stepIndex: b.index, days: daysOf(b.step).filter(d => !daysOf(r.step).includes(d)) },
+      })
     }
   }
 

@@ -17,6 +17,10 @@ export const buyVerdict = ({ product, profile = null, owned = [] }) => {
     const first = match.avoid[0] || match.triggered[0]
     return { answer: 'no', free: true, text: first.text }
   }
+  // Something we couldn't check for her safety (pregnancy, an allergy, a prescription
+  // medicine): never a "yes", and the reason is free (audit 2026-11-30).
+  const unsure = match?.care.find(c => c.safety)
+  if (unsure) return { answer: 'yourCall', free: true, text: unsure.text }
   const others = owned.filter(p => p && p.id !== product.id)
   const sameKind = others.filter(p => p.category === product.category)
 
