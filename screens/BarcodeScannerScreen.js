@@ -110,7 +110,7 @@ export default function BarcodeScannerScreen({ navigation, route }) {
       }
       if (!['daily_limit', 'weekly_limit'].includes(result.error)) await logError('Scanner_ingredients', new Error(result.error), {}, 'warn')
       setReadNote(
-        result.error === 'weekly_limit' ? t('You’ve used your 3 free ingredient photos this week. They come back on Monday, or go unlimited with Premium.')
+        result.error === 'weekly_limit' ? t('You’ve used your 3 free ingredient photos this week. They come back on Monday, or up to 10 a day with Premium.')
           : result.error === 'daily_limit' ? t('You’ve read 10 ingredient lists today. Come back tomorrow for more.')
           : t('Check your connection and try again.'))
       setLimitHit(result.error === 'weekly_limit')
