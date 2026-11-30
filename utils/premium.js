@@ -47,10 +47,18 @@ const keepPaidUntil = (userId, info) => {
   if (until) return AsyncStorage.setItem(`premium_until_${userId}`, until).catch(() => {})
 }
 
+// Version 1, tested by friends (Lita, 2026-11-30): everything is free until the
+// paywall starts on 17 February 2027. The server follows the same date.
+export const PAYWALL_STARTS = '2027-02-17T00:00:00Z'
+export const openPeriod = () => Date.now() < Date.parse(PAYWALL_STARTS)
+
 // Premium = paid (her account says so) or, for the team, "See the app as Premium".
 export const isPremiumUser = async (userId) => {
   try {
-    if ((await AsyncStorage.getItem(`premium_${userId}`)) === 'true') return true
+    const flag = await AsyncStorage.getItem(`premium_${userId}`)
+    if (flag === 'true') return true
+    // Free for everyone until the paywall starts; the team can still view the app as Free.
+    if (openPeriod() && flag !== 'false') return true
     const until = await paidUntil(userId)
     return !!until && new Date(until) > new Date()
   } catch (error) {
