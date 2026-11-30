@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { View, Text, StyleSheet, Pressable, Image, ScrollView, Animated, Easing, TextInput, KeyboardAvoidingView, Platform, Share, useWindowDimensions } from 'react-native'
+import { View, Text, StyleSheet, Pressable, Image, ScrollView, Animated, Easing, TextInput, KeyboardAvoidingView, Platform, Share, useWindowDimensions, Alert } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -1822,9 +1822,18 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
             consent_health_at: health ? now : null,
             consent_offers: false,
           })
-          if (!saved) await logError('OnboardingScreen_saveProfile', new Error('Profile not saved'), { userId }, 'warn')
+          if (!saved) {
+            // Never lost in silence (audit 2026-11-30): she can try again, or go on and redo it later from her profile.
+            await logError('OnboardingScreen_saveProfile', new Error('Profile not saved'), { userId }, 'warn')
+            setSaving(false)
+            Alert.alert('Couldn’t save your answers', 'Check your connection and try again.', [
+              { text: 'Continue anyway', style: 'cancel', onPress: async () => { await AsyncStorage.removeItem(PENDING_KEY).catch(() => {}); await onComplete(options) } },
+              { text: 'Try again', onPress: () => finish(save, options) },
+            ])
+            return
+          }
           // Her free basic routine, ready on Home from the first evening (Lita, 2026-10-27).
-          else await startBasicRoutine(userId).catch(error => logError('OnboardingScreen_basicRoutine', error, { userId }, 'warn'))
+          await startBasicRoutine(userId).catch(error => logError('OnboardingScreen_basicRoutine', error, { userId }, 'warn'))
         }
       }
       await AsyncStorage.removeItem(PENDING_KEY).catch(() => {})

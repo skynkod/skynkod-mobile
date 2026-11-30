@@ -224,6 +224,16 @@ const styles = StyleSheet.create({
   },
 })
 
+// A new phone or a reinstall: the account's own "onboarding done" counts too, so
+// nobody goes through sign-up again and overwrites their profile (audit 2026-11-30).
+const isOnboarded = async (userId) => {
+  if (await AsyncStorage.getItem(`skynkod_onboarded_${userId}`)) return true
+  const { data } = await supabase.from('users').select('onboarding_complete').eq('id', userId).maybeSingle()
+  if (!data?.onboarding_complete) return false
+  await AsyncStorage.setItem(`skynkod_onboarded_${userId}`, 'true').catch(() => {})
+  return true
+}
+
 function AppContent() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -298,7 +308,7 @@ function AppContent() {
       } else if (saved) {
         const userData = JSON.parse(saved)
         setUser(userData)
-        const onboarded = await AsyncStorage.getItem(`skynkod_onboarded_${userData.userId}`)
+        const onboarded = await isOnboarded(userData.userId).catch(() => false)
 
         if (!onboarded) {
           setShowOnboarding(true)
@@ -344,7 +354,7 @@ function AppContent() {
     const data = { email, userId }
     await AsyncStorage.setItem('skynkod_user', JSON.stringify(data))
 
-    const onboarded = await AsyncStorage.getItem(`skynkod_onboarded_${userId}`)
+    const onboarded = await isOnboarded(userId).catch(() => false)
     if (!onboarded) {
       setShowOnboarding(true)
     }

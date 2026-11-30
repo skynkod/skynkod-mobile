@@ -149,8 +149,20 @@ export default function JournalScreen({ route, navigation }) {
       setWeekEntries(rows);
       const entry = rows.find(r => sameDay(new Date(r.date), selected));
       setEntryId(prev => entry?.id || prev);
-      // The user already changed something while this was loading: keep it.
-      if (dirty.current) return;
+      // The user already changed something while this was loading (or Dekod
+      // pre-ticked what it saw): keep it, and fill only what's still empty from
+      // the saved entry, so saving never wipes the day's mood, note or states
+      // (audit 2026-11-30).
+      if (dirty.current) {
+        if (!entry) return;
+        setMood(prev => prev ?? (MOODS.some(m => m.value === entry.mood) ? entry.mood : null));
+        setTags(prev => [...new Set([...(entry.skin_conditions || []), ...prev])]);
+        setStates(prev => (prev.length ? prev : entry.skin_state || []));
+        setNewProducts(prev => (prev.length ? prev : Array.isArray(entry.products_used) ? entry.products_used : []));
+        setNote(prev => prev || entry.notes || '');
+        setSleep(prev => (prev.hours != null || prev.quality ? prev : { hours: entry.sleep_hours != null ? Number(entry.sleep_hours) : null, quality: entry.sleep_quality || null }));
+        return;
+      }
       setMood(MOODS.some(m => m.value === entry?.mood) ? entry.mood : null);
       setTags(entry?.skin_conditions || []);
       setStates(entry?.skin_state || []);
@@ -209,9 +221,13 @@ export default function JournalScreen({ route, navigation }) {
     }, [loadWeek, loadRoutines, user?.id])
   );
 
-  // Home's check-in shortcut lands on today.
+  // Home's check-in shortcut lands on today; unsaved changes of another day are
+  // asked about first, never carried onto today (audit 2026-11-30).
   useEffect(() => {
-    if (route?.params?.openNew) setSelected(skinDay());
+    if (!route?.params?.openNew) return;
+    const day = skinDay();
+    if (day.toDateString() === selected.toDateString()) return;
+    leaveDay(() => setSelected(day));
   }, [route?.params?.openNew]);
 
   // From a Dekod scan: what it saw is pre-ticked, ready to check and save.

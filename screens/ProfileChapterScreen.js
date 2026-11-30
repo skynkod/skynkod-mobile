@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react'
 import { View, Alert, ActivityIndicator } from 'react-native'
+import { Screen, EmptyState } from '../components/ui'
 import { useFocusEffect } from '@react-navigation/native'
 import OnboardingScreen from './OnboardingScreen'
 import { useAuth } from '../utils/AuthContext'
@@ -21,12 +22,17 @@ export default function ProfileChapterScreen({ route, navigation }) {
   const { user } = useAuth()
   const chapters = route?.params?.chapters || ['skin']
   const [row, setRow] = useState(null)
-
-  useFocusEffect(useCallback(() => {
+  // Offline: a message with a way back, never an endless spinner (audit 2026-11-30).
+  const [failed, setFailed] = useState(false)
+  const load = useCallback(() => {
     if (!user?.id) return
     setRow(null)
-    getUserProfile(user.id).then(setRow).catch(error => logError('ProfileChapter_load', error))
-  }, [user?.id, chapters.join()]))
+    setFailed(false)
+    getUserProfile(user.id).then(r => (r ? setRow(r) : setFailed(true))).catch(error => { setFailed(true); logError('ProfileChapter_load', error) })
+  }, [user?.id, chapters.join()])
+  useFocusEffect(load)
+
+  if (!row && failed) return <Screen back><EmptyState icon="cloud-offline-outline" title={t('Couldn’t load your profile')} description={t('Check your connection and try again.')} action={t('Try again')} onAction={load} actionVariant="primary" /></Screen>
 
   if (!row) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: LIGHT_COLORS.bg }}><ActivityIndicator color={LIGHT_COLORS.accent} /></View>
 

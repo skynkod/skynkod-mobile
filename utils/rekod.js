@@ -234,7 +234,7 @@ const withTip = (extra, tip) => (tip ? { ...extra, tip: [extra.tip, tip].filter(
 // no actives (those are Rekod). Morning: cleanser, cream, SPF. Evening:
 // makeup remover, cleanser, cream. Same safety rules as Rekod; her own products first.
 export const buildBasicRoutine = async (userId, givenProfile) => {
-  const profile = await loadProfile(userId).catch(() => givenProfile || {})
+  const profile = await loadProfile(userId).catch(error => { if (givenProfile) return givenProfile; throw error })
   const pick = await chooser(userId, profile, 'own')
   const gentle = { avoidHarsh: true, noStrong: true }
   const spf50 = p => /spf\s?50|\b50\s?\+|\bspf\s?50\+?/i.test(p.name || '')
@@ -350,13 +350,16 @@ const stepFrom = (key, action, choice, extra = {}, want = []) => {
 // on the right nights.
 // The skin answers always come fresh from the database: a safe routine must
 // never be built on a profile that hasn't loaded yet.
+// A profile that didn't load (offline) is an error, never an empty profile: an
+// empty one would drop pregnancy, allergies and treatments (audit 2026-11-30).
 const loadProfile = async (userId) => {
   const p = await getUserProfile(userId)
-  return p ? engineProfile(p) : {}
+  if (!p) throw new Error('profile_not_loaded')
+  return engineProfile(p)
 }
 
 export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
-  const profile = await loadProfile(userId).catch(() => givenProfile || {})
+  const profile = await loadProfile(userId).catch(error => { if (givenProfile) return givenProfile; throw error })
   // The latest skin profile decides the precautions (a new diagnosis, a new treatment).
   const pregnantNow = ['pregnant', 'breastfeeding'].includes(profile?.pregnancy)
   const goalsIn = (basePlan.goals?.length ? basePlan.goals : [basePlan.goal])
@@ -524,7 +527,7 @@ export const decideStep = (plan, period, step, decision) => {
 // A 100% safe product for the same step: with the same active first, then any
 // safe product of the same kind. null when the catalogue has none.
 export const findSafeAlternative = async (userId, step) => {
-  const profile = await loadProfile(userId).catch(() => ({}))
+  const profile = await loadProfile(userId)
   const cats = step.cats || [step.key === 'treatment' || step.key === 'exfoliant' ? 'serum' : step.key]
   const candidates = (await allProductsByCategory(cats).catch(() => [])).filter(p => p.id !== step.product_id)
   const strong = ['exfoliant', 'treatment'].includes(step.key)
@@ -536,7 +539,7 @@ export const findSafeAlternative = async (userId, step) => {
 // Up to `n` other 100% safe products for a step, with the same active: the
 // best match first, and the gentlest one labelled (fewest irritating ingredients).
 export const optionsForStep = async (userId, step, n = 2) => {
-  const profile = await loadProfile(userId).catch(() => ({}))
+  const profile = await loadProfile(userId)
   const cats = step.cats || [step.key === 'treatment' || step.key === 'exfoliant' ? 'serum' : step.key]
   const strong = ['exfoliant', 'treatment'].includes(step.key)
   const want = step.want || []
@@ -553,7 +556,7 @@ export const optionsForStep = async (userId, step, n = 2) => {
 // On a product page: if this product isn't 100% safe for her, a similar one
 // that is (same kind, same main actives when possible). null when none exists.
 export const safeAlternativeFor = async (userId, product) => {
-  const profile = await loadProfile(userId).catch(() => ({}))
+  const profile = await loadProfile(userId)
   if (isSafeFor(product, profile)) return { safe: true, alternative: null }
   // The product's main active: the one in its name first ("Niacinamide 5%…"),
   // else the first real active of the list (not a basic like glycerin).
@@ -579,7 +582,7 @@ export const safeAlternativeFor = async (userId, product) => {
 // "Probably not" because it targets another concern: a 100% safe product of the
 // same kind for her main concern. null when the catalogue has none.
 export const concernAlternativeFor = async (userId, product, concern, owned = []) => {
-  const profile = await loadProfile(userId).catch(() => ({}))
+  const profile = await loadProfile(userId)
   // Never an acid, retinol or another strong active for dryness or sensitivity, even a gentle PHA.
   const gentle = !!GENTLE_CONCERNS[concern]
   const strong = has(product, STRONG, 12) && !gentle
@@ -589,7 +592,7 @@ export const concernAlternativeFor = async (userId, product, concern, owned = []
 
 // The same step with another product (an alternative, or one the user chose).
 export const stepWithProduct = async (userId, step, product) => {
-  const profile = await loadProfile(userId).catch(() => ({}))
+  const profile = await loadProfile(userId)
   const choice = { product, owned: false, issues: isSafeFor(product, profile) ? [] : safetyIssues(product, profile) }
   const unsafe = !isSafeFor(product, profile) && !isAcceptable(product, profile)
   // custom: the user's own change, kept when the routine is rebuilt.
@@ -626,7 +629,7 @@ const currentRoutine = async (userId) => {
 // Rebuilds a member's routine with the latest rules and catalogue, keeping the
 // products she chose herself. Saves only when something changed.
 export const refreshRekodRoutine = async (userId, plan) => {
-  const profile = await loadProfile(userId).catch(() => ({}))
+  const profile = await loadProfile(userId)
   const flags = { reactive: !!plan.reactive || isReactive(profile), fragile: !!profile.fragile }
   const fresh = await buildRekodRoutine(userId, { ...plan, ...flags }, profile)
   // The plan remembers what the routine was built for (treatment, missing steps, week).
@@ -682,7 +685,7 @@ export const saveRekodPlan = async (userId, plan) => {
 
 // Joins Rekod: keeps the current routine in the archive, saves the new one.
 export const startRekod = async (userId, answers, givenProfile) => {
-  const profile = await loadProfile(userId).catch(() => givenProfile || {})
+  const profile = await loadProfile(userId).catch(error => { if (givenProfile) return givenProfile; throw error })
   const plan = {
     goal: answers.goals?.[0] || answers.goal,
     goals: answers.goals?.length ? answers.goals : [answers.goal],

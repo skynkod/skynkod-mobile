@@ -51,11 +51,15 @@ export default function RoutineBuilderScreen({ navigation, route }) {
   // routine straight on the summary.
   useEffect(() => {
     const saved = route?.params?.editSteps
+    // Nothing of the last opening stays (audit 2026-11-30): a new routine never
+    // marks the other routine's products as stopped, and an edit never shows old slots.
+    savedProducts.current = []
     if (!saved?.length) {
       setIndex(0)
       setSlots(startSlots(period))
       return
     }
+    setSlots([])
     setIndex(ESSENTIALS[period].length)
     getProductsByIds(saved.map(s => s.product_id).filter(Boolean))
       .then(products => {

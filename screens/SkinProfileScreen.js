@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter'
-import { LoadingView } from '../components/ui'
+import { LoadingView, Screen, EmptyState } from '../components/ui'
 import { useAuth } from '../utils/AuthContext'
 import { useT } from '../utils/LanguageContext'
 import { getUserProfile } from '../utils/supabase'
@@ -31,10 +31,15 @@ export default function SkinProfileScreen({ navigation }) {
     ? { r: { fontFamily: 'Inter_400Regular' }, m: { fontFamily: 'Inter_500Medium' }, s: { fontFamily: 'Inter_600SemiBold' } }
     : { r: {}, m: { ...GFW('500') }, s: { ...GFW('600') } }
 
-  useFocusEffect(useCallback(() => {
+  // Offline, the profile can't load: say so with a way back, never an endless spinner (audit 2026-11-30).
+  const [failed, setFailed] = useState(false)
+  const load = useCallback(() => {
     if (!user?.id) return
-    getUserProfile(user.id).then(setRow).catch(error => logError('SkinProfile_load', error))
-  }, [user?.id]))
+    setFailed(false)
+    getUserProfile(user.id).then(r => (r ? setRow(r) : setFailed(true))).catch(error => { setFailed(true); logError('SkinProfile_load', error) })
+  }, [user?.id])
+  useFocusEffect(load)
+  if (!row && failed) return <Screen back><EmptyState icon="cloud-offline-outline" title={t('Couldn’t load your profile')} description={t('Check your connection and try again.')} action={t('Try again')} onAction={load} actionVariant="primary" /></Screen>
   if (!row) return <LoadingView />
 
   const a = fromRow(row)

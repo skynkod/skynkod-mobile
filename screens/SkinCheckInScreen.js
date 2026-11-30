@@ -40,11 +40,16 @@ export default function SkinCheckInScreen({ route, navigation }) {
     try {
       await saveCheckin(user.id, { overall, concerns })
       markAsked(user.id)
+      // The screen stays mounted (tabs): the next check-in starts fresh (audit 2026-11-30).
+      setOverall(null)
+      setConcerns([])
+      setScan(false)
       if (scan) navigation.navigate('Dekod')
       else navigation.navigate('Progress')
     } catch (error) {
       logError('Checkin_save', error, {}, 'warn')
       Alert.alert(t('Couldn’t save'), t('Check your connection and try again.'))
+    } finally {
       setSaving(false)
     }
   }

@@ -96,15 +96,34 @@ export default function ProductScreen({ navigation, route }) {
     getMyProducts(user.id).then(rows => setOwned(rows.filter(r => r.status === 'owned' && r.product).map(r => r.product))).catch(() => setOwned([]))
   }, [user?.id, product?.id])
 
+  // The page stays mounted between visits (tabs): every new product it is opened
+  // with replaces the last one, and nothing of the previous product stays on
+  // screen (audit 2026-11-30: the second scan showed the first product).
+  const paramId = route?.params?.id
+  const paramProduct = route?.params?.product
   useEffect(() => {
-    const id = route?.params?.id
-    if (!id || route?.params?.product) return
+    setShowAll(false)
+    setStatus(null)
+    setJustOwned(false)
+    setAlt(null)
+    setPrices(null)
+    setPurgeOffer(null)
+    setPurgeOpen(null)
+    if (paramProduct) {
+      setProduct(paramProduct)
+      setLoading(false)
+      return
+    }
+    setProduct(null)
+    if (!paramId) { setLoading(false); return }
+    let live = true
     setLoading(true)
-    getProduct(id)
-      .then(setProduct)
-      .catch(error => logError('ProductScreen_load', error, { id }, 'warn'))
-      .finally(() => setLoading(false))
-  }, [route?.params?.id])
+    getProduct(paramId)
+      .then(p => { if (live) setProduct(p) })
+      .catch(error => logError('ProductScreen_load', error, { id: paramId }, 'warn'))
+      .finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
+  }, [paramId, paramProduct, route?.params?.fromScan])
 
   // Right after a scan, Koda gives his word on it (Lita, 2026-11-09): once per scan.
   const kodaSay = useKodaSay()

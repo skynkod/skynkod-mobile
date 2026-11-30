@@ -129,10 +129,11 @@ export default function DekodScreen({ navigation }) {
 
   // Re-read on each visit, so the team's Free / Premium switch applies at once.
   useFocusEffect(useCallback(() => { if (user?.id) isPremiumUser(user.id).then(setPremium).catch(() => setPremium(false)) }, [user?.id]))
-  useEffect(() => {
+  // Re-read on each visit: consent withdrawn in Privacy stops Dekod at once (audit 2026-11-30).
+  useFocusEffect(useCallback(() => {
     if (!user?.id) return
-    hasDekodConsent(user.id).then(setConsent)
-  }, [user?.id])
+    hasDekodConsent(user.id).then(setConsent).catch(() => {})
+  }, [user?.id]))
   // Leaving Dekod at any moment (even mid-analysis): the photos on the phone go at once.
   const focused = useRef(true)
   useFocusEffect(useCallback(() => {
@@ -162,7 +163,11 @@ export default function DekodScreen({ navigation }) {
     setStage('camera')
   }
 
+  // One scan per tap: a double tap never starts two analyses (audit 2026-11-30).
+  const shooting = useRef(false)
   const shoot = async () => {
+    if (shooting.current) return
+    shooting.current = true
     try {
       Animated.sequence([
         Animated.timing(flash, { toValue: 0.85, duration: 70, useNativeDriver: true }),
@@ -203,6 +208,14 @@ export default function DekodScreen({ navigation }) {
         toHome()
         return Alert.alert(t('See you tomorrow 🌸'), t('You’ve had your Dekod today. Come back tomorrow for a new scan.'))
       }
+      // Her free scan is used (even if she deleted its result): the way on is Premium (audit 2026-11-30).
+      if (res.error === 'premium_required') {
+        toHome()
+        return Alert.alert(t('Your free Dekod is used'), t('Follow your skin with a new scan every day with Premium.'), [
+          { text: t('Not now'), style: 'cancel' },
+          { text: t('See Premium'), onPress: () => navigation.navigate('Premium') },
+        ])
+      }
       if (res.error) {
         forgetPhotos()
         setStage('tips')
@@ -229,6 +242,8 @@ export default function DekodScreen({ navigation }) {
       setStage(focused.current ? 'tips' : 'home')
       if (focused.current) Alert.alert(t('Dekod is unavailable'), t('Please try again in a moment.'))
       await logError('Dekod_shoot', error, {}, 'warn')
+    } finally {
+      shooting.current = false
     }
   }
 
