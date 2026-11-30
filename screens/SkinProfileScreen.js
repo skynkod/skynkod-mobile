@@ -55,14 +55,14 @@ export default function SkinProfileScreen({ navigation }) {
 
   // What she answered, step by step (empty = nothing to report).
   const summary = {
-    skin: list([type ? `${t(type)}${a.reactivity === 'often' ? ` · ${t('Sensitive')}` : ''}` : null, P.age != null ? AGES[P.age] : null, ...P.goals.map(g => t(g.t))]),
+    skin: list([type ? `${t(type)}${a.reactivity === 'often' ? ` · ${t('Sensitive')}` : ''}` : null, P.age != null ? t(AGES[P.age]) : null, ...P.goals.map(g => t(g.t))]),
     face: list([...P.faceZones.map(z => t(z.t)), ...titles(P.face)]),
     eyes: list(titles(P.eyes)),
     lips: list(titles(P.lips)),
     neck: list(titles(P.neck)),
     life: list([P.sleep != null ? t('{n} h of sleep', { n: P.sleep }) : null, ...(P.lifeYes || []).map((yes, i) => (yes ? t(LIFE_CARDS[i].t) : null))]),
     safety: list([
-      ...(health ? [...P.preg.map(x => t(SAFETY[0].o.find(o => o[0] === x)?.[1] || x)), ...(a.avoid || []).map(x => t('No {x}', { x: x.toLowerCase() })), ...(a.conditions || []).map(x => t(x)), ...(a.meds || []).map(m => t(rxName(m, a.medsOther || '')))] : [t('Sensitive information not shared')]),
+      ...(health ? [...P.preg.map(x => t(SAFETY[0].o.find(o => o[0] === x)?.[1] || x)), ...(a.avoid || []).map(x => t(`No ${x.toLowerCase()}`)), ...(a.conditions || []).map(x => t(x)), ...(a.meds || []).map(m => t(rxName(m, a.medsOther || '')))] : [t('Sensitive information not shared')]),
       ...P.prefs.map(x => t(PREFS[x] || x)),
     ]),
   }

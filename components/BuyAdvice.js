@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useColors } from './ui'
 import { useT } from '../utils/LanguageContext'
+import { translate } from '../utils/i18n'
 import { SPACING, RADIUS } from '../utils/theme'
 import { GTYPE, GFW } from './glossy'
 import FeatureIcon from './FeatureIcon'
@@ -19,6 +20,8 @@ const ANSWER = {
 export default function BuyAdvice({ verdict, premium, style }) {
   const colors = useColors()
   const t = useT()
+  // Sentences with {parts}: filled in English first, then read from their pattern, so each part is translated too.
+  const tf = (text, params) => t(params ? translate('en', text, params) : text)
   const navigation = useNavigation()
   if (!verdict) return null
   const a = ANSWER[verdict.answer]
@@ -37,7 +40,7 @@ export default function BuyAdvice({ verdict, premium, style }) {
         </Pressable>
       ) : premium === undefined && !verdict.free ? null : (
         <>
-          <Text style={[GTYPE.body, { color: colors.text, marginTop: 4, lineHeight: 21 }]}>{t(verdict.text, verdict.params)}</Text>
+          <Text style={[GTYPE.body, { color: colors.text, marginTop: 4, lineHeight: 21 }]}>{tf(verdict.text, verdict.params)}</Text>
           {verdict.save ? <Text style={[GTYPE.bodyStrong, { color: colors[a.tone], marginTop: 4 }]}>{t('Save your money.')}</Text> : null}
         </>
       )}

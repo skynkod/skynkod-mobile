@@ -12,7 +12,7 @@ const LOGO = require('../assets/images/skynkod-logo.png')
 export default function LockScreen({ onUnlock }) {
   const colors = useColors()
   const t = useT()
-  const ask = async () => { if (await unlock(t('Unlock Skynkod')).catch(() => false)) onUnlock() }
+  const ask = async () => { if (await unlock(t('Unlock Skynkod'), t('Use passcode')).catch(() => false)) onUnlock() }
   useEffect(() => { ask() }, [])
   return (
     <View style={[styles.wrap, { backgroundColor: colors.bg }]}>

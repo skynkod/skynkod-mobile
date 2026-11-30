@@ -16,6 +16,8 @@ import { GTYPE, GFW, glassCard, GlossyFill } from './glossy'
 export default function SkinForecast({ forecast, now, season, signals = [], onEnableLocation, style }) {
   const colors = useColors()
   const t = useT()
+  // A part like 'retinoid night' (lowercase in the sentence): translated from its capitalised key too.
+  const tl = v => { const x = t(v); if (x !== v) return x; const c = v.charAt(0).toUpperCase() + v.slice(1); const y = t(c); return y !== c ? y.charAt(0).toLowerCase() + y.slice(1) : v }
 
   const seasonChip = season ? (
     <View style={[styles.season, { backgroundColor: colors.primarySoft }]}>
@@ -69,7 +71,7 @@ export default function SkinForecast({ forecast, now, season, signals = [], onEn
           {signals.slice(0, 1).map((s, i) => (
             <View key={i} style={styles.signal}>
               <FeatureIcon name={s.icon} size={16} color={colors.primary} style={{ marginTop: 1 }} />
-              <Text style={[GTYPE.caption, { color: colors.textSecondary, flex: 1, lineHeight: 18 }]}>{t(s.text, Object.fromEntries(Object.entries(s.params || {}).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v])))}</Text>
+              <Text style={[GTYPE.caption, { color: colors.textSecondary, flex: 1, lineHeight: 18 }]}>{t(s.text, Object.fromEntries(Object.entries(s.params || {}).map(([k, v]) => [k, typeof v === 'string' ? tl(v) : v])))}</Text>
             </View>
           ))}
         </View>

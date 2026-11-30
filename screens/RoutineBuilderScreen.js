@@ -395,7 +395,7 @@ export default function RoutineBuilderScreen({ navigation, route }) {
                         <ProductCard product={slot.product} onChange={() => pick(slot.key, slot.uid)} onRemove={() => removeSlot(slot.uid)} />
                         <Pressable onPress={() => setDaysFor(slot.uid)} style={[styles.daysChip, { backgroundColor: colors.primarySoft }]}>
                           <Ionicons name="calendar-outline" size={13} color={colors.primary} />
-                          <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{t(describeDays(slot.days))}</Text>
+                          <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{describeDays(slot.days).split(', ').map(d => t(d)).join(', ')}</Text>
                           <Ionicons name="chevron-down" size={12} color={colors.primary} />
                         </Pressable>
                       </>
@@ -429,7 +429,7 @@ export default function RoutineBuilderScreen({ navigation, route }) {
                         {issue.fix ? (
                           <Pressable onPress={() => applyFix(issue.fix)} style={[styles.fixButton, { ...glassCard(colors) }]}>
                             <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>
-                              {t('Fix: use it on {days}', { days: describeDays(issue.fix.days) })}
+                              {t('Fix: use it on {days}', { days: describeDays(issue.fix.days).split(', ').map(d => t(d)).join(', ') })}
                             </Text>
                           </Pressable>
                         ) : null}

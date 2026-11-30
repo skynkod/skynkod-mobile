@@ -8,6 +8,7 @@ import { logError } from '../utils/errorLogger'
 import { Screen, Button, EmptyState, Banner, LoadingView, useColors } from '../components/ui'
 import { SPACING, RADIUS } from '../utils/theme'
 import { GTYPE, GFW } from '../components/glossy'
+import { useT } from '../utils/LanguageContext'
 
 const GAP = SPACING.md
 const TILE = (Dimensions.get('window').width - SPACING.xl * 2 - GAP) / 2
@@ -15,6 +16,7 @@ const TILE = (Dimensions.get('window').width - SPACING.xl * 2 - GAP) / 2
 export default function PhotosScreen({ route }) {
   const { userId } = route.params
   const colors = useColors()
+  const t = useT()
   const { data: photos, loading, error, isOffline, fetch, retry } = useFetchWithCache('user_photos', () => getUserPhotos(userId), userId)
   const [uploading, setUploading] = useState(false)
 
@@ -28,7 +30,7 @@ export default function PhotosScreen({ route }) {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync()
       if (!permission.granted) {
-        Alert.alert('Permission needed', `Allow ${useCamera ? 'camera' : 'photo library'} access in your settings to add photos.`)
+        Alert.alert(t('Permission needed'), useCamera ? t('Allow camera access in your settings to add photos.') : t('Allow photo library access in your settings to add photos.'))
         return
       }
 
@@ -40,7 +42,7 @@ export default function PhotosScreen({ route }) {
       }
     } catch (err) {
       await logError('PhotosScreen_pickImage', err, { userId, useCamera })
-      Alert.alert('Error', err.message || 'Failed to pick image')
+      Alert.alert(t('Error'), err.message || t('Failed to pick image'))
     }
   }
 
@@ -64,22 +66,22 @@ export default function PhotosScreen({ route }) {
       await fetch()
     } catch (err) {
       await logError('PhotosScreen_upload', err, { userId })
-      Alert.alert('Upload failed', err.message || 'Failed to upload photo')
+      Alert.alert(t('Upload failed'), err.message || t('Failed to upload photo'))
     } finally {
       setUploading(false)
     }
   }
 
   const handleDelete = (photoId) => {
-    Alert.alert('Delete photo?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('Delete photo?'), t('This cannot be undone.'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('Delete'),
         style: 'destructive',
         onPress: async () => {
           const ok = await deletePhoto(photoId)
           if (ok) fetch()
-          else Alert.alert('Error', 'Failed to delete photo')
+          else Alert.alert(t('Error'), t('Failed to delete photo'))
         },
       },
     ])
@@ -92,26 +94,26 @@ export default function PhotosScreen({ route }) {
   return (
     <Screen
       back
-      title="Photos"
-      subtitle="Same light, same angle, every week"
+      title={t('Photos')}
+      subtitle={t('Same light, same angle, every week')}
       footer={
         <View style={styles.actions}>
-          <Button title="Take photo" icon="camera-outline" onPress={() => pickImage(true)} disabled={uploading} style={{ flex: 1 }} />
-          <Button title="Library" icon="images-outline" variant="secondary" onPress={() => pickImage(false)} disabled={uploading} style={{ flex: 1 }} />
+          <Button title={t('Take photo')} icon="camera-outline" onPress={() => pickImage(true)} disabled={uploading} style={{ flex: 1 }} />
+          <Button title={t('Library')} icon="images-outline" variant="secondary" onPress={() => pickImage(false)} disabled={uploading} style={{ flex: 1 }} />
         </View>
       }
     >
-      {error ? <Banner message={error} actionLabel="Retry" onAction={retry} /> : null}
-      {isOffline && !error ? <Banner tone="info" message="Offline — showing saved photos" /> : null}
+      {error ? <Banner message={error} actionLabel={t('Retry')} onAction={retry} /> : null}
+      {isOffline && !error ? <Banner tone="info" message={t('Offline — showing saved photos')} /> : null}
       {uploading ? (
         <View style={[styles.uploading, { backgroundColor: colors.primarySoft }]}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>Uploading…</Text>
+          <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{t('Uploading…')}</Text>
         </View>
       ) : null}
 
       {list.length === 0 ? (
-        <EmptyState icon="camera-outline" koda="curious" title="No photos yet" description="Progress photos make small changes visible. Take your first one today." />
+        <EmptyState icon="camera-outline" koda="curious" title={t('No photos yet')} description={t('Progress photos make small changes visible. Take your first one today.')} />
       ) : (
         <View style={styles.grid}>
           {list.map(photo => (
@@ -126,7 +128,7 @@ export default function PhotosScreen({ route }) {
                   {photo.created_at ? new Date(photo.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}
                 </Text>
               </View>
-              <Pressable onPress={() => handleDelete(photo.id)} hitSlop={8} style={styles.deleteBtn} accessibilityLabel="Delete photo">
+              <Pressable onPress={() => handleDelete(photo.id)} hitSlop={8} style={styles.deleteBtn} accessibilityLabel={t('Delete photo')}>
                 <Ionicons name="trash-outline" size={16} color="#fff" />
               </Pressable>
             </Pressable>

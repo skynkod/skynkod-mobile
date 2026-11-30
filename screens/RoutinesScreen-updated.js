@@ -267,13 +267,13 @@ function RoutinesScreenInner({ route, navigation }) {
                     onAnswer={async value => { await expectations.answer(step.product_id, value); stopAdvice.reload(); }}
                     onStop={async () => { await stopAdvice.stop(productsById[step.product_id]); const r = await getUserRoutines(user.id); if (r.success) setSavedRoutines(r.data || []); }}
                     kodaPrefill={Array.isArray(step.days) && step.days.length && step.days.length < 7
-                      ? t('Why do I use {product} only on these days ({days})?', { product: productsById[step.product_id].name, days: t(describeDays(step.days)) })
+                      ? t('Why do I use {product} only on these days ({days})?', { product: productsById[step.product_id].name, days: describeDays(step.days).split(', ').map(d => t(d)).join(', ') })
                       : t('How do I get the most out of {product} in my {period} routine?', { product: productsById[step.product_id].name, period: t(tab === 'morning' ? 'morning' : 'evening') })} />
                 ) : null}
                 {/* Her prescribed treatment: her doctor's times, and any alert (rulebook section 6). */}
                 {step.rx ? (
                   <View style={{ marginTop: SPACING.xs, gap: 4 }}>
-                    {Array.isArray(step.days) && step.days.length ? <Text style={[GTYPE.caption, { color: colors.muted }]}>{t(describeDays(step.days))}</Text> : null}
+                    {Array.isArray(step.days) && step.days.length ? <Text style={[GTYPE.caption, { color: colors.muted }]}>{describeDays(step.days).split(', ').map(d => t(d)).join(', ')}</Text> : null}
                     {(step.issues || []).map(issue => (
                       <Text key={issue.text} style={[GTYPE.caption, { color: issue.level === 'avoid' ? colors.warning : colors.textSecondary }]}>{t(issue.text)}. {t(issue.detail)}</Text>
                     ))}

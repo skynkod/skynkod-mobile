@@ -72,7 +72,7 @@ export default function LayeringScreen({ route }) {
               <View style={{ flex: 1 }}>
                 <Text style={[GTYPE.overline, { color: colors.primary }]}>{t(LAYER_LABEL[s.layer] || 'Treat')}</Text>
                 <Text style={[GTYPE.bodyStrong, { color: colors.text, marginTop: 2 }]}>{s.product.brand} {s.product.name}</Text>
-                {s.days.length < 7 ? <Text style={[GTYPE.caption, { color: colors.muted, marginTop: 2 }]}>{t(s.daysLabel)}</Text> : null}
+                {s.days.length < 7 ? <Text style={[GTYPE.caption, { color: colors.muted, marginTop: 2 }]}>{s.daysLabel.split(', ').map(d => t(d)).join(', ')}</Text> : null}
               </View>
             </View>
             <View style={styles.row}><FeatureIcon name="water-outline" size={15} color={colors.primary} /><Text style={[GTYPE.caption, { color: colors.text, flex: 1 }]}>{t(s.amount)}</Text></View>

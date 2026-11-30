@@ -451,7 +451,7 @@ export const CONDITION_GROUPS = [
   { id: 'ageing', label: 'Lines, firmness and glow' },
   { id: 'eyes', label: 'Eyes' },
   { id: 'scars', label: 'Scars' },
-  { id: 'sun', label: 'Sun' },
+  { id: 'sun', label: 'Sun exposure' },
 ]
 
 // Her concerns (onboarding) → the issues worth reading.

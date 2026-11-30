@@ -50,10 +50,10 @@ export default function ProposalsScreen() {
     { text: t('Refuse'), style: 'destructive', onPress: () => decide(item, false) },
   ])
 
-  if (allowed === false) return <Screen back title="Proposals"><EmptyState icon="lock-closed-outline" title={t('For the Skynkod team')} description={t('This page is only for the people who check new products.')} /></Screen>
+  if (allowed === false) return <Screen back title={t('Proposals')}><EmptyState icon="lock-closed-outline" title={t('For the Skynkod team')} description={t('This page is only for the people who check new products.')} /></Screen>
 
   return (
-    <Screen back title="Proposals" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false) }} />}>
+    <Screen back title={t('Proposals')} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false) }} />}>
       {items === null ? <ActivityIndicator color={colors.primary} style={{ marginTop: SPACING.xxl }} /> : null}
       {items?.length === 0 ? <EmptyState icon="checkmark-done-outline" title={t('Nothing to check')} description={t('New proposals from the scanner will show here.')} /> : null}
       {(items || []).map(item => {

@@ -19,6 +19,7 @@ import { useTheme } from '../utils/ThemeContext'
 import { SPACING, RADIUS, TYPE } from '../utils/theme'
 import { GlossyBackdrop, GTYPE, GFW, glassBubble, GlossyFill, LabLoader } from './glossy'
 import { KodaFace } from './Koda'
+import { useT } from '../utils/LanguageContext'
 
 // Inside a GlossyScope (audit 2026-10-28): Inter, glass and the glossy button.
 const look = theme => ({ T: theme.glossy ? GTYPE : TYPE, fw: w => (theme.glossy ? GFW(w) : { fontWeight: w }) })
@@ -57,6 +58,7 @@ export function Screen({
   scrollRef,
 }) {
   const theme = useTheme()
+  const t = useT()
   const { colors } = theme
   const { T, fw } = look(theme)
   // Outside the NavigationContainer (login, onboarding) there's no navigation.
@@ -76,7 +78,7 @@ export function Screen({
       {(showBack || right) && (
         <View style={styles.headerBar}>
           {showBack ? (
-            <IconButton icon="chevron-back" onPress={onBack || (() => navigation.goBack())} accessibilityLabel="Back" />
+            <IconButton icon="chevron-back" onPress={onBack || (() => navigation.goBack())} accessibilityLabel={t('Back')} />
           ) : (
             <View />
           )}
@@ -114,7 +116,7 @@ export function Screen({
   const stickyBar = scroll && compact && (title || showBack) ? (
     <View style={[styles.sticky, { backgroundColor: barBg, borderBottomColor: colors.border }]}>
       {showBack ? (
-        <Pressable onPress={onBack || (() => navigation.goBack())} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.stickyBack}>
+        <Pressable onPress={onBack || (() => navigation.goBack())} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.stickyBack}>
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
       ) : <View style={styles.stickyBack} />}
@@ -402,6 +404,7 @@ export function SegmentedControl({ options, value, onChange }) {
 
 export function Stepper({ label, value, onChange, min = 0, max = 10, hint }) {
   const theme = useTheme()
+  const t = useT()
   const { colors } = theme
   const { T, fw } = look(theme)
   return (
@@ -412,9 +415,9 @@ export function Stepper({ label, value, onChange, min = 0, max = 10, hint }) {
           {hint ? <Text style={[T.caption, { color: colors.muted }]}>{hint}</Text> : null}
         </View>
         <View style={styles.stepperControls}>
-          <IconButton icon="remove" size={34} onPress={() => onChange(Math.max(min, value - 1))} accessibilityLabel={`Decrease ${label}`} />
+          <IconButton icon="remove" size={34} onPress={() => onChange(Math.max(min, value - 1))} accessibilityLabel={t('Decrease {label}', { label })} />
           <Text style={[T.subheading, { color: colors.primary, minWidth: 28, textAlign: 'center' }]}>{value}</Text>
-          <IconButton icon="add" size={34} onPress={() => onChange(Math.min(max, value + 1))} accessibilityLabel={`Increase ${label}`} />
+          <IconButton icon="add" size={34} onPress={() => onChange(Math.min(max, value + 1))} accessibilityLabel={t('Increase {label}', { label })} />
         </View>
       </View>
       <ProgressBar value={(value - min) / (max - min)} style={{ marginTop: SPACING.sm }} />
@@ -503,17 +506,18 @@ export function Badge({ label, tone = 'primary' }) {
 // sits above it and its last row is never hidden (the + menu, audit 2026-11-09).
 export function BottomSheet({ title, onClose, children, bottomGap = 0 }) {
   const theme = useTheme()
+  const tr = useT()
   const { colors } = theme
   const { T, fw } = look(theme)
   return (
     <View style={[styles.sheetOverlay, { backgroundColor: colors.overlay }]}>
-      <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={tr('Close')} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <SafeAreaView edges={bottomGap ? [] : ['bottom']} style={[styles.sheet, { backgroundColor: colors.solid || colors.bg }, bottomGap ? { marginBottom: bottomGap, borderRadius: RADIUS.xl, paddingBottom: SPACING.sm } : null]}>
           <View style={[styles.sheetHandle, { backgroundColor: colors.border }]} />
           <View style={[styles.rowBetween, { marginBottom: SPACING.lg }]}>
             <Text style={[T.heading, { color: colors.text }]}>{title}</Text>
-            <IconButton icon="close" size={34} onPress={onClose} accessibilityLabel="Close" />
+            <IconButton icon="close" size={34} onPress={onClose} accessibilityLabel={tr('Close')} />
           </View>
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {children}

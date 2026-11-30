@@ -3,6 +3,9 @@ import { Platform } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import { ramadanDay } from './ramadan'
 import Constants from 'expo-constants'
+import { getLocales } from 'expo-localization'
+import { translate, SUPPORTED_LANGUAGES } from './i18n'
+import { sosTitle } from './sos-plan'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -47,78 +50,46 @@ export const getExpoPushToken = async () => {
 }
 
 // Reminders speak the app's language and open the right page when tapped.
-const lang = async () => ((await AsyncStorage.getItem('skynkod_language').catch(() => null)) === 'fr' ? 'fr' : 'en')
+// Same choice as the app (LanguageContext): the language picked in Settings,
+// else the phone's language when the app speaks it, else English.
+const lang = async () => {
+  const saved = await AsyncStorage.getItem('skynkod_language').catch(() => null)
+  if (SUPPORTED_LANGUAGES.includes(saved)) return saved
+  try {
+    const code = getLocales()[0]?.languageCode
+    return SUPPORTED_LANGUAGES.includes(code) ? code : 'en'
+  } catch {
+    return 'en'
+  }
+}
+// A reminder's title and body in her language (texts in utils/i18n-fr/rekod.js).
+const say = (l, { title, body }, vars) => ({ title: translate(l, title, vars), body: translate(l, body, vars) })
 // Every reminder, simple and useful (Lita, 2026-10-25): a title that says what
 // it is, one line that says what to do. No emoji, no promise on the skin.
 const COPY = {
-  morning: {
-    en: { title: 'Morning check-in', body: 'How is your skin today? Then your morning routine.' },
-    fr: { title: 'Check-in du matin', body: 'Comment va ta peau aujourd’hui ? Puis ta routine du matin.' },
-  },
-  evening: {
-    en: { title: 'Evening routine', body: 'Cleanse, then your evening routine.' },
-    fr: { title: 'Routine du soir', body: 'Démaquillage, puis ta routine du soir.' },
-  },
+  morning: { title: 'Morning check-in', body: 'How is your skin today? Then your morning routine.' },
+  evening: { title: 'Evening routine', body: 'Cleanse, then your evening routine.' },
   // 21:00, only if no evening step is ticked yet (Lita, 2026-10-27).
-  eveningNudge: {
-    en: { title: 'Evening routine', body: 'Not done yet? Two minutes before bed is enough.' },
-    fr: { title: 'Routine du soir', body: 'Pas encore faite ? Deux minutes avant de dormir suffisent.' },
-  },
-  eveningRamadan: {
-    en: { title: 'Evening routine', body: 'Your evening routine, and enough water before bed.' },
-    fr: { title: 'Routine du soir', body: 'Ta routine du soir, et pense à bien boire avant de dormir.' },
-  },
-  water: {
-    en: { title: 'Water', body: 'Time for a glass of water.' },
-    fr: { title: 'Eau', body: 'C’est le moment de boire un verre d’eau.' },
-  },
+  eveningNudge: { title: 'Evening routine', body: 'Not done yet? Two minutes before bed is enough.' },
+  eveningRamadan: { title: 'Evening routine', body: 'Your evening routine, and enough water before bed.' },
+  water: { title: 'Water', body: 'Time for a glass of water.' },
   // The Rekod nights: what to put on tonight.
-  exfoliation: {
-    en: { title: 'Tonight: exfoliation', body: 'Your exfoliant, then your cream. No retinol tonight.' },
-    fr: { title: 'Ce soir : exfoliation', body: 'Ton exfoliant, puis ta crème. Pas de rétinol ce soir.' },
-  },
-  retinoid: {
-    en: { title: 'Tonight: retinol', body: 'Retinol on dry skin, then your cream.' },
-    fr: { title: 'Ce soir : rétinol', body: 'Le rétinol sur peau sèche, puis ta crème.' },
-  },
-  azelaic: {
-    en: { title: 'Tonight: azelaic acid', body: 'Azelaic acid, then your cream.' },
-    fr: { title: 'Ce soir : acide azélaïque', body: 'L’acide azélaïque, puis ta crème.' },
-  },
-  gentle: {
-    en: { title: 'Tonight: your treatment', body: 'Your gentle treatment, then your cream.' },
-    fr: { title: 'Ce soir : ton traitement', body: 'Ton traitement doux, puis ta crème.' },
-  },
-  repair: {
-    en: { title: 'Tonight: repair', body: 'Your repair serum, then your cream. No strong actives.' },
-    fr: { title: 'Ce soir : réparation', body: 'Ton sérum réparateur, puis ta crème. Pas d’actif fort.' },
-  },
-  reset: {
-    en: { title: 'Tonight: rest', body: 'Just cleanser and cream tonight.' },
-    fr: { title: 'Ce soir : repos', body: 'Juste nettoyant et crème ce soir.' },
-  },
-  reacting: {
-    en: { title: 'Tonight: gentle', body: 'Your skin is reacting: cleanser and cream only, no strong actives.' },
-    fr: { title: 'Ce soir : douceur', body: 'Ta peau réagit : nettoyant et crème seulement, pas d’actif fort.' },
-  },
+  exfoliation: { title: 'Tonight: exfoliation', body: 'Your exfoliant, then your cream. No retinol tonight.' },
+  retinoid: { title: 'Tonight: retinol', body: 'Retinol on dry skin, then your cream.' },
+  azelaic: { title: 'Tonight: azelaic acid', body: 'Azelaic acid, then your cream.' },
+  gentle: { title: 'Tonight: your treatment', body: 'Your gentle treatment, then your cream.' },
+  repair: { title: 'Tonight: repair', body: 'Your repair serum, then your cream. No strong actives.' },
+  reset: { title: 'Tonight: rest', body: 'Just cleanser and cream tonight.' },
+  reacting: { title: 'Tonight: gentle', body: 'Your skin is reacting: cleanser and cream only, no strong actives.' },
   // The 7-day plan.
-  sosMorning: {
-    en: { title: (day, name) => `Day ${day} of 7 · ${name}`, body: 'Open your plan for today.' },
-    fr: { title: (day, name) => `Jour ${day} sur 7 · ${name}`, body: 'Ouvre ton plan du jour.' },
-  },
-  sosEvening: {
-    en: { title: 'Tonight: gentle', body: 'Cleanser and cream only, as in your plan.' },
-    fr: { title: 'Ce soir : douceur', body: 'Nettoyant et crème seulement, comme prévu dans ton plan.' },
-  },
-  sosBack: {
-    en: { title: 'Tonight: a product comes back', body: what => `Tonight, ${what} come back into your routine.` },
-    fr: { title: 'Ce soir : un produit revient', body: what => `Ce soir, on réintroduit ${what} dans ta routine.` },
-  },
+  sosMorning: { title: 'Day {day} of 7 · {name}', body: 'Open your plan for today.' },
+  sosEvening: { title: 'Tonight: gentle', body: 'Cleanser and cream only, as in your plan.' },
+  sosBack: { title: 'Tonight: a product comes back', body: 'Tonight, {what} come back into your routine.' },
   // Added to the morning reminder on their day.
-  rekodReview: { en: 'Your Rekod review is ready.', fr: 'Ton bilan Rekod est prêt.' },
-  dekodDay: { en: 'Time for your weekly Dekod scan.', fr: 'C’est le moment de ton scan Dekod de la semaine.' },
-  patchTest: { en: 'Your 7-day patch test is done: tell us how it went.', fr: 'Ton test de 7 jours est terminé : dis-nous comment ça s’est passé.' },
-  purgeCheck: { en: 'Your spots after a new product: tell us how it’s going.', fr: 'Tes boutons après un nouveau produit : dis-nous comment ça va.' },
+  rekodReview: 'Your Rekod review is ready.',
+  dekodDay: 'Time for your weekly Dekod scan.',
+  patchTest: 'Your 7-day patch test is done: tell us how it went.',
+  purgeCheck: 'Your spots after a new product: tell us how it’s going.',
 }
 
 const scheduleDaily = async (id, title, body, hour, minute, screen) => {
@@ -146,7 +117,8 @@ export const WATER_TIMES = [[15, 0], [11, 0], [18, 0]]
 export const scheduleWaterReminders = async (userId, extra = false) => {
   const l = await lang()
   for (let i = 0; i < (extra ? 3 : 1); i += 1) {
-    await scheduleDaily(`water-${i}-${userId}`, COPY.water[l].title, COPY.water[l].body, WATER_TIMES[i][0], WATER_TIMES[i][1], 'Home')
+    const water = say(l, COPY.water)
+    await scheduleDaily(`water-${i}-${userId}`, water.title, water.body, WATER_TIMES[i][0], WATER_TIMES[i][1], 'Home')
   }
 }
 export const cancelWaterReminders = async (userId) => {
@@ -238,10 +210,7 @@ export const syncSmartReminders = async (userId) => {
     const back = {}
     for (const r of sos?.schedule || []) if (!r.again) back[r.day] = r.id
     const sosLast = sos ? Math.min(20, Math.max(7, ...Object.keys(back).map(Number))) : -1
-    const BACK_WHAT = {
-      en: { mask: 'masks', fragrance: 'fragranced products', vitaminC: 'vitamin C', scrub: 'scrubs', exfoliant: 'exfoliants', acid: 'acids', retinoid: 'retinol (one night out of two)' },
-      fr: { mask: 'les masques', fragrance: 'les produits parfumés', vitaminC: 'la vitamine C', scrub: 'les gommages', exfoliant: 'les exfoliants', acid: 'les acides', retinoid: 'le rétinol (un soir sur deux)' },
-    }
+    const BACK_WHAT = { mask: 'masks', fragrance: 'fragranced products', vitaminC: 'vitamin C', scrub: 'scrubs', exfoliant: 'exfoliants', acid: 'acids', retinoid: 'retinol (one night out of two)' }
 
     // Rekod: Premium follows the plan week by week; without Premium the routine
     // is frozen, so the nights come from the saved routine (like Home).
@@ -270,31 +239,31 @@ export const syncSmartReminders = async (userId) => {
       const sd = sosDay(date)
       // Morning.
       const extras = [
-        date.getDay() === 0 && scans?.length && premium ? COPY.dekodDay[l] : null,
-        reviewDue(date) ? COPY.rekodReview[l] : null,
-        purgeDates.some(f => sameDay(f, date)) ? COPY.purgeCheck[l] : null,
-        patchDates.some(f => sameDay(f, date)) ? COPY.patchTest[l] : null,
+        date.getDay() === 0 && scans?.length && premium ? translate(l, COPY.dekodDay) : null,
+        reviewDue(date) ? translate(l, COPY.rekodReview) : null,
+        purgeDates.some(f => sameDay(f, date)) ? translate(l, COPY.purgeCheck) : null,
+        patchDates.some(f => sameDay(f, date)) ? translate(l, COPY.patchTest) : null,
       ].filter(Boolean)
-      if (sos && sos.phase !== 'return' && sd >= 0 && sd < 7) await once(`am-${d}-${userId}`, { title: COPY.sosMorning[l].title(sd + 1, sos.situation.title), body: COPY.sosMorning[l].body }, at(date, hm(prefs.morningTime)), 'Emergency')
-      else if (prefs.morningReminder) await once(`am-${d}-${userId}`, { title: COPY.morning[l].title, body: [COPY.morning[l].body, ...extras].join(' ') }, at(date, hm(prefs.morningTime)), 'Home')
+      if (sos && sos.phase !== 'return' && sd >= 0 && sd < 7) await once(`am-${d}-${userId}`, say(l, COPY.sosMorning, { day: sd + 1, name: sosTitle(x => translate(l, x), sos.situation.title) }), at(date, hm(prefs.morningTime)), 'Emergency')
+      else if (prefs.morningReminder) await once(`am-${d}-${userId}`, { title: translate(l, COPY.morning.title), body: [translate(l, COPY.morning.body), ...extras].join(' ') }, at(date, hm(prefs.morningTime)), 'Home')
       else if (extras.length) await once(`am-${d}-${userId}`, { title: 'Skynkod', body: extras.join(' ') }, at(date, [10, 0]), 'Home')
       // Evening.
       let body = null
       let screen = 'Home'
-      if (sos && sd >= 0 && sd <= sosLast) body = back[sd] ? { title: COPY.sosBack[l].title, body: COPY.sosBack[l].body(BACK_WHAT[l][back[sd]]) } : COPY.sosEvening[l]
+      if (sos && sd >= 0 && sd <= sosLast) body = back[sd] ? say(l, { title: COPY.sosBack.title, body: COPY.sosBack.body.replace('{what}', BACK_WHAT[back[sd]]) }) : say(l, COPY.sosEvening)
       else if (prefs.eveningReminder && rekod) {
         const night = rekodNight(date)
         const strong = night === 'retinoid' || night === 'exfoliation'
         const treatment = treatmentOnDate(rekod, date, now)
-        body = d === 0 && strong && reactingToday ? COPY.reacting[l] : COPY[night === 'retinoid' && treatment !== 'retinol' ? treatment : night][l]
+        body = say(l, d === 0 && strong && reactingToday ? COPY.reacting : COPY[night === 'retinoid' && treatment !== 'retinol' ? treatment : night])
         screen = 'Rekod'
-      } else if (prefs.eveningReminder) body = (d === 0 && reactingToday ? COPY.reacting : ramadanDay(date) ? COPY.eveningRamadan : COPY.evening)[l]
+      } else if (prefs.eveningReminder) body = say(l, d === 0 && reactingToday ? COPY.reacting : ramadanDay(date) ? COPY.eveningRamadan : COPY.evening)
       // "Short version tonight" already chosen: no reminder about tonight's actives.
       if (d === 0 && shortTonight) body = null
       if (body) await once(`pm-${d}-${userId}`, body, at(date, hm(prefs.eveningTime)), screen)
       // The nudge: only after an earlier reminder, and not if tonight is already ticked.
       const [eh, em] = hm(prefs.eveningTime)
-      if (body && prefs.eveningReminder && eh * 60 + em < NUDGE_AT[0] * 60 && !(d === 0 && eveningDone)) await once(nudgeId(userId, date), COPY.eveningNudge[l], at(date, NUDGE_AT), screen)
+      if (body && prefs.eveningReminder && eh * 60 + em < NUDGE_AT[0] * 60 && !(d === 0 && eveningDone)) await once(nudgeId(userId, date), say(l, COPY.eveningNudge), at(date, NUDGE_AT), screen)
     }
 
     // Water: one at 15:00, the other two only if she asked for them.

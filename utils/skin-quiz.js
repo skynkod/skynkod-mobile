@@ -238,10 +238,11 @@ export const engineProfile = (row) => {
   }
 }
 
-export const answerLabel = (q, value) => {
+// tr: the app's translator (t from useT), so each label is shown in her language.
+export const answerLabel = (q, value, tr = x => x) => {
   if (value === undefined || value === null || (Array.isArray(value) && !value.length)) return null
-  const labels = q.type === 'issues'
+  const labels = (q.type === 'issues'
     ? value.map(v => getIssue(v)?.label).filter(Boolean)
-    : (Array.isArray(value) ? value : [value]).map(v => q.options.find(x => x.value === v)?.label).filter(Boolean)
+    : (Array.isArray(value) ? value : [value]).map(v => q.options.find(x => x.value === v)?.label).filter(Boolean)).map(l => tr(l))
   return labels.join(' · ') || null
 }

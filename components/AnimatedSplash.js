@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, StyleSheet, View, Text, Image, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as SplashScreen from 'expo-splash-screen'
+import { useT } from '../utils/LanguageContext'
 
 const LOGO_WHITE = require('../assets/images/skynkod-logo-white.png')
 const KODA_WHITE = require('../assets/images/koda-logo-white.png')
@@ -14,6 +15,7 @@ const POWERED_DELAY = 600
 // loads, then faded out once `ready` is true. Matches the native splash in
 // app.json so there is no jump between the two.
 export default function AnimatedSplash({ ready, onDone }) {
+  const t = useT()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const logoWidth = Math.min(width * 0.6, 260)
@@ -55,7 +57,7 @@ export default function AnimatedSplash({ ready, onDone }) {
       >
         <Image source={KODA_WHITE} style={styles.kodaIcon} />
         <View>
-          <Text style={styles.poweredBy}>Powered by</Text>
+          <Text style={styles.poweredBy}>{t('Powered by')}</Text>
           <Text style={styles.koda}>KODA</Text>
         </View>
       </Animated.View>

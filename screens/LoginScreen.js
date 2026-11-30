@@ -186,7 +186,7 @@ function LoginScreenInner({ onLogin, onNew }) {
         ) : (
           <Input
             label={t('Email')}
-            placeholder="you@example.com"
+            placeholder={t('you@example.com')}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -218,7 +218,7 @@ function LoginScreenInner({ onLogin, onNew }) {
 
         <Input
           label={t('Email')}
-          placeholder="you@example.com"
+          placeholder={t('you@example.com')}
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"

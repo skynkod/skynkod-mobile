@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
 import Svg, { Circle } from 'react-native-svg'
 import { useAuth } from '../utils/AuthContext'
+import { useT } from '../utils/LanguageContext'
 import { useSkinProfile } from '../utils/useSkinProfile'
 import { getEntriesBetween } from '../utils/journal-day'
 import { getCheckInStatus } from '../utils/skin-tracking'
@@ -42,6 +43,23 @@ const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 // Each goal's issue sheet (utils/encyclopedia/conditions.js).
 const GOAL_CONDITION = { clear: 'inflammatory-acne', spots: 'pih', antiaging: 'fine-lines', glow: 'dullness', pores: 'enlarged-pores', calm: 'sensitive-skin', hydration: 'dehydrated-skin' }
 const LEVEL_LABEL = { none: 'None', light: 'Light', visible: 'Visible' }
+// Her goals' titles in her language ("Clear skin · Glow").
+const goalsTitleT = (t, plan) => goalsTitle(plan).split(' · ').map(g => t(g)).join(' · ')
+// A week's change in the full plan: 'Retinol: 3 nights' is too short for the
+// dictionary's sentence patterns, so it is read here.
+const tChange = (t, text) => {
+  const m = /^(.+): (\d+) nights$/.exec(text)
+  return m ? t('{name}: {n} nights', { name: t(m[1]), n: m[2] }) : t(text)
+}
+// A text made of several sentences (a step's why and its tips): each sentence
+// is translated when the whole text isn't in the dictionary.
+const tSentences = (t, text) => {
+  if (!text) return text
+  const whole = t(text)
+  if (whole !== text) return whole
+  const parts = text.split(/(?<=[.!?])\s+(?=[A-Z])/)
+  return parts.length > 1 ? parts.map(p => t(p)).join(' ') : text
+}
 const REACTIVE = ['Rosacea', 'Eczema', 'Perioral dermatitis', 'Sensitivity']
 
 // Light and calm like the rest of the app (Lita, 2026-10-23); deep plum marks
@@ -49,13 +67,14 @@ const REACTIVE = ['Rosacea', 'Eczema', 'Perioral dermatitis', 'Sensitivity']
 const C = livePalette({ plum: ['#5E3F56', '#E8D6E1'] })
 
 function Shell({ navigation, overline, title, subtitle, footer, children, onBack, scroll = true }) {
+  const t = useT()
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: C.solid || C.bg }}>
 <PageBackdrop />
       <View style={styles.topBar}>
         {/* Rekod is a tab now: a back arrow only inside its own steps */}
         {onBack ? (
-          <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
+          <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Back')}>
             <Ionicons name="chevron-back" size={26} color={C.text} />
           </Pressable>
         ) : <View style={{ width: 26 }} />}
@@ -65,7 +84,7 @@ function Shell({ navigation, overline, title, subtitle, footer, children, onBack
         </View>
         {/* A way out inside its steps only: at the tab's own page the tab bar is the way (Lita, 2026-11-09) */}
         {onBack ? (
-          <Pressable onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+          <Pressable onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Close')}>
             <Ionicons name="close" size={24} color={C.text} />
           </Pressable>
         ) : <View style={{ width: 24 }} />}
@@ -84,6 +103,7 @@ function Shell({ navigation, overline, title, subtitle, footer, children, onBack
 }
 
 function RButton({ title, onPress, loading, disabled, outline, small, style }) {
+  const t = useT()
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" style={({ pressed }) => [
       styles.rbutton, small && { height: 40 },
@@ -91,25 +111,30 @@ function RButton({ title, onPress, loading, disabled, outline, small, style }) {
       (pressed || disabled) && { opacity: 0.7 }, style,
     ]}>
       {outline ? null : <GlossyFill />}
-      {loading ? <ActivityIndicator color={outline ? C.primary : C.onPrimary} /> : <Text style={[GTYPE.bodyStrong, { color: outline ? C.primary : C.onPrimary, ...GFW('700'), fontSize: small ? 13 : 15 }]}>{title}</Text>}
+      {loading ? <ActivityIndicator color={outline ? C.primary : C.onPrimary} /> : <Text style={[GTYPE.bodyStrong, { color: outline ? C.primary : C.onPrimary, ...GFW('700'), fontSize: small ? 13 : 15 }]}>{t(title)}</Text>}
     </Pressable>
   )
 }
 
-const Loading = ({ label }) => (
+const Loading = ({ label }) => {
+  const t = useT()
+  return (
   <View style={{ flex: 1, backgroundColor: C.solid || C.bg, alignItems: 'center', justifyContent: 'center', gap: SPACING.md }}>
 <PageBackdrop />
     {/* A real wait (building her Rekod): Koda works on it; a short load keeps the spinner (Lita, 2026-11-09). */}
     {label ? <KodaFace mood="curious" size={72} float /> : <ActivityIndicator color={C.primary} size="large" />}
-    {label ? <Text style={[GTYPE.caption, { color: C.muted }]}>{label}</Text> : null}
+    {label ? <Text style={[GTYPE.caption, { color: C.muted }]}>{t(label)}</Text> : null}
   </View>
-)
+  )
+}
 
 // Evidence badge shown on a routine step (see docs/rekod/regles-rekod.html).
 const PROVEN = ['SPF 50', 'Retinol', 'Exfoliate', 'Azelaic acid']
 
 export default function RekodScreen({ navigation }) {
   useTheme() // redraws in the colours of the mode on screen
+  const t = useT()
+  const dayLetters = t('M T W T F S S').split(' ')
   const colors = C
   const { user } = useAuth()
   // The explanation and the quiz are free; her personal routine and plan are Premium.
@@ -166,19 +191,19 @@ export default function RekodScreen({ navigation }) {
     try {
       const alt = await findSafeAlternative(user.id, step)
       if (!alt) {
-        Alert.alert('No 100% safe alternative yet', "We couldn't find a product in our catalogue that is 100% safe for your skin for this step. You can choose a product you know instead.", [
-          { text: 'OK', style: 'cancel' },
-          { text: 'Choose my own', onPress: () => setOwn({ period, index }) },
+        Alert.alert(t('No 100% safe alternative yet'), t("We couldn't find a product in our catalogue that is 100% safe for your skin for this step. You can choose a product you know instead."), [
+          { text: t('OK'), style: 'cancel' },
+          { text: t('Choose my own'), onPress: () => setOwn({ period, index }) },
         ])
         return
       }
-      Alert.alert('100% safe alternative found', `${alt.product.brand} ${alt.product.name}`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Use it', onPress: async () => { await applyStep(period, index, await stepWithProduct(user.id, step, alt.product)); track('rekod_alternative', { found: true }) } },
+      Alert.alert(t('100% safe alternative found'), `${alt.product.brand} ${alt.product.name}`, [
+        { text: t('Cancel'), style: 'cancel' },
+        { text: t('Use it'), onPress: async () => { await applyStep(period, index, await stepWithProduct(user.id, step, alt.product)); track('rekod_alternative', { found: true }) } },
       ])
     } catch (error) {
       await logError('Rekod_alternative', error)
-      Alert.alert('Something went wrong', 'Please try again.')
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
     }
   }
 
@@ -199,9 +224,9 @@ export default function RekodScreen({ navigation }) {
   const moreRetinol = () => {
     const advised = nightCounts({ ...plan, extraRet: 0 }).ret
     if (plan.extraRet) return setRetinolNights(plan.extraRet + 1)
-    Alert.alert('More retinol nights?', `We advise ${advised} a week. More can irritate your skin (redness, peeling) and doesn’t bring results faster. It’s your choice.`, [
-      { text: `Keep ${advised}`, style: 'cancel' },
-      { text: 'Add a night', onPress: () => setRetinolNights(1) },
+    Alert.alert(t('More retinol nights?'), t('We advise {n} a week. More can irritate your skin (redness, peeling) and doesn’t bring results faster. It’s your choice.', { n: advised }), [
+      { text: t('Keep {n}', { n: advised }), style: 'cancel' },
+      { text: t('Add a night'), onPress: () => setRetinolNights(1) },
     ])
   }
 
@@ -239,7 +264,7 @@ export default function RekodScreen({ navigation }) {
       track('rekod_flagged_step', { decision })
     } catch (error) {
       await logError('Rekod_decide', error)
-      Alert.alert('Something went wrong', 'Please try again.')
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
     }
   }
 
@@ -251,7 +276,7 @@ export default function RekodScreen({ navigation }) {
       track('rekod_own_product')
     } catch (error) {
       await logError('Rekod_own', error)
-      Alert.alert('Something went wrong', 'Please try again.')
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
     }
   }
 
@@ -262,7 +287,7 @@ export default function RekodScreen({ navigation }) {
       track('rekod_other_option')
     } catch (error) {
       await logError('Rekod_option', error)
-      Alert.alert('Something went wrong', 'Please try again.')
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
     }
   }
 
@@ -356,7 +381,7 @@ export default function RekodScreen({ navigation }) {
       setStep('preview')
     } catch (error) {
       await logError('Rekod_preview', error)
-      Alert.alert('Something went wrong', 'Your programme could not be built. Please try again.')
+      Alert.alert(t('Something went wrong'), t('Your programme could not be built. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -395,7 +420,7 @@ export default function RekodScreen({ navigation }) {
       setStep('intro')
     } catch (error) {
       await logError('Rekod_start', error)
-      Alert.alert('Something went wrong', 'Your programme could not be saved. Please try again.')
+      Alert.alert(t('Something went wrong'), t('Your programme could not be saved. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -415,7 +440,7 @@ export default function RekodScreen({ navigation }) {
       if (review?.due) { setCheckOpen(false); navigation.navigate('SkinCheckIn', { week: review.week }) }
     } catch (error) {
       await logError('Rekod_checkin', error)
-      Alert.alert('Something went wrong', 'Please try again.')
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -427,25 +452,25 @@ export default function RekodScreen({ navigation }) {
       await leaveRekod(user.id)
     } catch (error) {
       await logError('Rekod_leave', error)
-      Alert.alert('Something went wrong', 'Your Rekod could not be stopped. Check your connection and try again.')
+      Alert.alert(t('Something went wrong'), t('Your Rekod could not be stopped. Check your connection and try again.'))
       return
     }
     syncSmartReminders(user.id)
     setPlan(null)
     after()
   }
-  const leave = () => Alert.alert('Leave your Rekod?', 'Your current routine stays as it is. You can start a new Rekod anytime.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Leave', style: 'destructive', onPress: () => leaveThen(() => setStep('intro')) },
+  const leave = () => Alert.alert(t('Leave your Rekod?'), t('Your current routine stays as it is. You can start a new Rekod anytime.'), [
+    { text: t('Cancel'), style: 'cancel' },
+    { text: t('Leave'), style: 'destructive', onPress: () => leaveThen(() => setStep('intro')) },
   ])
 
   if (plan === undefined && loadFailed) return (
     <View style={{ flex: 1, backgroundColor: C.solid || C.bg, alignItems: 'center', justifyContent: 'center', gap: SPACING.md, padding: SPACING.xl }}>
       <PageBackdrop />
-      <Text style={[GTYPE.bodyStrong, { color: C.text, textAlign: 'center' }]}>Couldn’t load your Rekod</Text>
-      <Text style={[GTYPE.caption, { color: C.muted, textAlign: 'center' }]}>Check your connection and try again.</Text>
+      <Text style={[GTYPE.bodyStrong, { color: C.text, textAlign: 'center' }]}>{t('Couldn’t load your Rekod')}</Text>
+      <Text style={[GTYPE.caption, { color: C.muted, textAlign: 'center' }]}>{t('Check your connection and try again.')}</Text>
       <Pressable onPress={() => { setLoadFailed(false); load() }} hitSlop={10} accessibilityRole="button">
-        <Text style={[GTYPE.bodyStrong, { color: C.primary }]}>Try again</Text>
+        <Text style={[GTYPE.bodyStrong, { color: C.primary }]}>{t('Try again')}</Text>
       </Pressable>
     </View>
   )
@@ -463,7 +488,7 @@ export default function RekodScreen({ navigation }) {
       setBusy(true)
       try { await fn(); track(event) } catch (error) {
         await logError('Rekod_end', error)
-        Alert.alert('Something went wrong', 'Please try again.')
+        Alert.alert(t('Something went wrong'), t('Please try again.'))
       } finally { setBusy(false) }
     }
     const keep = mode => run(async () => {
@@ -471,13 +496,13 @@ export default function RekodScreen({ navigation }) {
       setPlan(res.plan); setRoutine(res.routine); syncSmartReminders(user.id); setEndAnswer(null)
     }, `rekod_end_${mode}`)
     const extend = () => run(async () => { setPlan(await extendRekod(user.id, plan, 4)); setEndAnswer(null) }, 'rekod_end_extend')
-    const backToBefore = () => Alert.alert('Back to your routine before Rekod?', 'It comes back exactly as it was. Without your actives, your results may fade over time.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Go back', onPress: () => run(async () => { await restorePreviousRoutine(user.id, plan); syncSmartReminders(user.id); setPlan(null); setEndAnswer(null); setStep('intro') }, 'rekod_end_previous') },
+    const backToBefore = () => Alert.alert(t('Back to your routine before Rekod?'), t('It comes back exactly as it was. Without your actives, your results may fade over time.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Go back'), onPress: () => run(async () => { await restorePreviousRoutine(user.id, plan); syncSmartReminders(user.id); setPlan(null); setEndAnswer(null); setStep('intro') }, 'rekod_end_previous') },
     ])
-    const newGoal = () => Alert.alert('Start a new goal?', 'Your current routine stays until your new Rekod is ready. Questions you already answered won’t be asked again.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Choose a new goal', onPress: () => leaveThen(() => { setPicked([]); setEndAnswer(null); setStep('goals') }) },
+    const newGoal = () => Alert.alert(t('Start a new goal?'), t('Your current routine stays until your new Rekod is ready. Questions you already answered won’t be asked again.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Choose a new goal'), onPress: () => leaveThen(() => { setPicked([]); setEndAnswer(null); setStep('goals') }) },
     ])
     const CHOICES = [
       { id: 'gentle', icon: 'leaf-outline', title: 'Keep my results', text: 'The same products, with fewer strong evenings. Made to last for months.', onPress: () => keep('gentle') },
@@ -490,36 +515,36 @@ export default function RekodScreen({ navigation }) {
     const ordered = advice ? [...CHOICES.filter(c => c.id === advice.choice), ...CHOICES.filter(c => c.id !== advice.choice)] : CHOICES
     return (
       <Shell navigation={navigation} onBack={endAnswer ? () => setEndAnswer(null) : undefined}>
-        <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.md }]}>{goalsTitle(plan)} · {weeksDone} weeks</Text>
-        <Text style={[styles.title, { color: C.text }]}>{endAnswer ? 'What would you like now?' : 'Your programme is done 🌸'}</Text>
+        <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.md }]}>{goalsTitleT(t, plan)} · {t('{n} weeks', { n: weeksDone })}</Text>
+        <Text style={[styles.title, { color: C.text }]}>{endAnswer ? t('What would you like now?') : t('Your programme is done 🌸')}</Text>
 
         {!endAnswer ? (
           <>
             {rows ? (
               <View style={[styles.card, { ...glassCard(C) }]}>
-                <Text style={[GTYPE.bodyStrong, { color: C.text }]}>Your Dekod, before and after</Text>
+                <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Your Dekod, before and after')}</Text>
                 {rows.map(r => (
                   <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{r.label}</Text>
-                    <Text style={{ color: r.trend === 'better' ? C.success : r.trend === 'worse' ? C.warning : C.muted, fontSize: 13, ...GFW('700') }}>{r.from ? LEVEL_LABEL[r.from] : 'Not read'} → {r.to ? LEVEL_LABEL[r.to] : 'Not read'}</Text>
+                    <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{t(r.label)}</Text>
+                    <Text style={{ color: r.trend === 'better' ? C.success : r.trend === 'worse' ? C.warning : C.muted, fontSize: 13, ...GFW('700') }}>{r.from ? t(LEVEL_LABEL[r.from]) : t('Not read')} → {r.to ? t(LEVEL_LABEL[r.to]) : t('Not read')}</Text>
                   </View>
                 ))}
               </View>
             ) : (
               <Pressable onPress={() => navigation.navigate('Dekod')} style={[styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center' }]}>
                 <FeatureIcon glossy name="scan-circle-outline" size={24} color={C.primary} />
-                <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>Take a Dekod to compare with your Day 0</Text>
+                <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{t('Take a Dekod to compare with your Day 0')}</Text>
                 <Ionicons name="chevron-forward" size={18} color={C.muted} />
               </Pressable>
             )}
             {regularity !== null ? (
-              <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.md }]}>You did your routine on {Math.round(regularity * 100)}% of the days.</Text>
+              <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.md }]}>{t('You did your routine on {n}% of the days.', { n: Math.round(regularity * 100) })}</Text>
             ) : null}
-            <Text style={[styles.question, { color: C.text, marginTop: SPACING.xl, fontSize: 24, lineHeight: 30 }]}>Do you see a difference?</Text>
+            <Text style={[styles.question, { color: C.text, marginTop: SPACING.xl, fontSize: 24, lineHeight: 30 }]}>{t('Do you see a difference?')}</Text>
             <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
               {[['yes', 'Yes, clearly'], ['little', 'A little'], ['no', 'Not really']].map(([v, label]) => (
                 <Pressable key={v} onPress={() => { tap(); setEndAnswer(v); track('rekod_end_answer', { answer: v }) }} style={({ pressed }) => [styles.option, { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-                  <Text style={[GTYPE.bodyStrong, { color: C.text, fontSize: 16 }]}>{label}</Text>
+                  <Text style={[GTYPE.bodyStrong, { color: C.text, fontSize: 16 }]}>{t(label)}</Text>
                 </Pressable>
               ))}
             </View>
@@ -527,11 +552,11 @@ export default function RekodScreen({ navigation }) {
         ) : (
           <>
             <View style={[styles.card, { backgroundColor: C.primarySoft, borderColor: C.primarySoft }]}>
-              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>Our advice</Text>
-              <Text style={[GTYPE.body, { color: C.textSecondary, lineHeight: 22 }]}>{advice.why}</Text>
+              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Our advice')}</Text>
+              <Text style={[GTYPE.body, { color: C.textSecondary, lineHeight: 22 }]}>{t(advice.why)}</Text>
               {advice.choice === 'newgoal' ? (
                 <Pressable onPress={() => navigation.navigate('Koda')} hitSlop={8}>
-                  <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>Ask Koda about my skin</Text>
+                  <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('Ask Koda about my skin')}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -545,15 +570,15 @@ export default function RekodScreen({ navigation }) {
                   }]}>
                     <FeatureIcon name={c.icon} size={20} color={C.primary} />
                     <View style={{ flex: 1 }}>
-                      {best ? <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>Recommended for you</Text> : null}
-                      <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{c.title}</Text>
-                      <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2, lineHeight: 17 }]}>{c.text}</Text>
+                      {best ? <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('Recommended for you')}</Text> : null}
+                      <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t(c.title)}</Text>
+                      <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2, lineHeight: 17 }]}>{t(c.text)}</Text>
                     </View>
                   </Pressable>
                 )
               })}
             </View>
-            <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.lg, lineHeight: 18 }]}>Whatever you choose, a short Rekod review comes back every 4 weeks, and you can change your mind anytime.</Text>
+            <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.lg, lineHeight: 18 }]}>{t('Whatever you choose, a short Rekod review comes back every 4 weeks, and you can change your mind anytime.')}</Text>
           </>
         )}
       </Shell>
@@ -579,14 +604,14 @@ export default function RekodScreen({ navigation }) {
       <Shell navigation={navigation} footer={<RButton title="Ask Koda about my Rekod" onPress={() => navigation.navigate('Koda')} />}>
         <View style={styles.dash}>
           {plan.maintenance
-            ? <Ring progress={1} label="✓" sub="maintenance" />
-            : <Ring progress={week / goal.weeks} label={`${week}`} sub={`of ${goal.weeks} weeks`} />}
+            ? <Ring progress={1} label="✓" sub={t('maintenance')} />
+            : <Ring progress={week / goal.weeks} label={`${week}`} sub={t('of {n} weeks', { n: goal.weeks })} />}
           <View style={{ flex: 1, gap: 6 }}>
-            <Text style={[GTYPE.overline, { color: C.primary }]}>{plan.maintenance ? 'My Rekod · keeping my results' : 'My Rekod'}</Text>
-            <Text style={[styles.dashTitle, { color: C.text }]} numberOfLines={2}>{goalsTitle(plan)}</Text>
+            <Text style={[GTYPE.overline, { color: C.primary }]}>{plan.maintenance ? t('My Rekod · keeping my results') : t('My Rekod')}</Text>
+            <Text style={[styles.dashTitle, { color: C.text }]} numberOfLines={2}>{goalsTitleT(t, plan)}</Text>
             <View style={[styles.pill, { backgroundColor: C.primarySoft }]}>
               <FeatureIcon name={nightInfo(plan, tonight).icon} size={14} color={C.primary} />
-              <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>Tonight · {nightInfo(plan, tonight).short}{tonightPaused ? ' · paused' : ''}</Text>
+              <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('Tonight')} · {t(nightInfo(plan, tonight).short)}{tonightPaused ? ` · ${t('paused')}` : ''}</Text>
             </View>
           </View>
         </View>
@@ -596,7 +621,7 @@ export default function RekodScreen({ navigation }) {
             const strong = night === 'retinoid' || night === 'exfoliation'
             return (
               <View key={i} style={styles.dayCol}>
-                <Text style={[GTYPE.caption, { color: i === todayIdx ? C.text : C.muted, fontSize: 11, ...GFW(i === todayIdx ? '700' : '500') }]}>{DAY_LETTERS[i]}</Text>
+                <Text style={[GTYPE.caption, { color: i === todayIdx ? C.text : C.muted, fontSize: 11, ...GFW(i === todayIdx ? '700' : '500') }]}>{dayLetters[i]}</Text>
                 <View style={[styles.dayDot, { backgroundColor: strong ? C.primary : C.primarySoft, borderWidth: i === todayIdx ? 2 : 0, borderColor: C.text }]}>
                   <FeatureIcon name={NIGHTS[night].icon} size={14} color={strong ? C.onPrimary : C.primary} />
                 </View>
@@ -609,7 +634,7 @@ export default function RekodScreen({ navigation }) {
           <View style={[styles.card, { backgroundColor: C.primarySoft, borderColor: C.border, flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start' }]}>
             <Ionicons name="time-outline" size={18} color={C.primary} style={{ marginTop: 1 }} />
             <Text style={[GTYPE.caption, { color: C.text, flex: 1, lineHeight: 18 }]}>
-              Not right for you tonight: your skin is {stateLabel(skinState.states.find(x => REACTIVE_STATES.includes(x))).toLowerCase()}. Skip the {nightInfo(plan, tonight).short.toLowerCase()} and make it a repair night. Your plan stays the same.
+              {t('Not right for you tonight: your skin is {state}. Skip the {night} and make it a repair night. Your plan stays the same.', { state: t(stateLabel(skinState.states.find(x => REACTIVE_STATES.includes(x)))).toLowerCase(), night: t(nightInfo(plan, tonight).short).toLowerCase() })}
             </Text>
           </View>
         ) : null}
@@ -618,9 +643,14 @@ export default function RekodScreen({ navigation }) {
           <Pressable onPress={() => navigation.navigate('Emergency')} style={[styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center' }]}>
             <FeatureIcon name="medkit-outline" size={22} color={C.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>Your 7-day plan comes first</Text>
+              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Your 7-day plan comes first')}</Text>
               <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2, lineHeight: 18 }]}>
-                {[...pausedNights].map(n => (n === 'retinoid' ? nightInfo(plan, 'retinoid').short : 'Exfoliation')).join(' and ')} nights are paused for now{sos?.phase === 'return' ? ', and come back step by step' : ' (until day 7)'}, then Rekod picks up where it stopped.
+                {(() => {
+                  const names = [...pausedNights].map(n => t(n === 'retinoid' ? nightInfo(plan, 'retinoid').short : 'Exfoliation')).join(` ${t('and')} `)
+                  return sos?.phase === 'return'
+                    ? t('{names} nights are paused for now, and come back step by step, then Rekod picks up where it stopped.', { names })
+                    : t('{names} nights are paused for now (until day 7), then Rekod picks up where it stopped.', { names })
+                })()}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={C.muted} />
@@ -629,7 +659,7 @@ export default function RekodScreen({ navigation }) {
 
         <Pressable onPress={() => { tap(); setFullOpen(true) }} hitSlop={8} style={{ alignSelf: 'center', marginTop: SPACING.md, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Ionicons name="calendar-outline" size={15} color={C.primary} />
-          <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>See my {goal.weeks}-week plan</Text>
+          <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('See my {n}-week plan', { n: goal.weeks })}</Text>
         </Pressable>
         <FullPlan visible={fullOpen} onClose={() => setFullOpen(false)} plan={plan} routine={routine} />
 
@@ -642,16 +672,16 @@ export default function RekodScreen({ navigation }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
                 <FeatureIcon name="moon-outline" size={18} color={C.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[GTYPE.bodyStrong, { color: C.text }]}>Retinol nights</Text>
-                  <Text style={[GTYPE.caption, { color: C.muted }]}>{nights} a week{nights === advised ? ' · the pace we advise' : ` · we advise ${advised}`}</Text>
+                  <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Retinol nights')}</Text>
+                  <Text style={[GTYPE.caption, { color: C.muted }]}>{t('{n} a week', { n: nights })}{nights === advised ? ` · ${t('the pace we advise')}` : ` · ${t('we advise {n}', { n: advised })}`}</Text>
                 </View>
                 {retinolChoice(plan) ? (
                   <>
-                    <Pressable onPress={() => setRetinolNights(Math.max(0, (plan.extraRet || 0) - 1))} disabled={!plan.extraRet} hitSlop={8} accessibilityLabel="One retinol night less"
+                    <Pressable onPress={() => setRetinolNights(Math.max(0, (plan.extraRet || 0) - 1))} disabled={!plan.extraRet} hitSlop={8} accessibilityLabel={t('One retinol night less')}
                       style={[styles.stepBtn, { borderColor: C.border, opacity: plan.extraRet ? 1 : 0.35 }]}>
                       <Ionicons name="remove" size={16} color={C.primary} />
                     </Pressable>
-                    <Pressable onPress={moreRetinol} disabled={nights >= 7} hitSlop={8} accessibilityLabel="One retinol night more"
+                    <Pressable onPress={moreRetinol} disabled={nights >= 7} hitSlop={8} accessibilityLabel={t('One retinol night more')}
                       style={[styles.stepBtn, { borderColor: C.border, opacity: nights >= 7 ? 0.35 : 1 }]}>
                       <Ionicons name="add" size={16} color={C.primary} />
                     </Pressable>
@@ -659,7 +689,7 @@ export default function RekodScreen({ navigation }) {
                 ) : null}
               </View>
               {plan.extraRetDropped ? (
-                <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 18 }]}>Your skin reacted: we went back to the pace we advise. You can add nights again once it’s calm.</Text>
+                <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 18 }]}>{t('Your skin reacted: we went back to the pace we advise. You can add nights again once it’s calm.')}</Text>
               ) : null}
             </View>
           )
@@ -673,12 +703,12 @@ export default function RekodScreen({ navigation }) {
             <View style={[styles.card, { ...glassCard(C) }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
                 <FeatureIcon name="trending-up-outline" size={18} color={C.primary} />
-                <Text style={[GTYPE.bodyStrong, { color: C.text, flex: 1 }]}>Your skin is ready for the next step</Text>
+                <Text style={[GTYPE.bodyStrong, { color: C.text, flex: 1 }]}>{t('Your skin is ready for the next step')}</Text>
               </View>
               <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 18 }]}>
                 {derm
-                  ? '8 good weeks with a stronger retinal. To go further, the next step is tretinoin, on prescription only: ask your dermatologist.'
-                  : `8 good weeks at your full pace. Next: ${RETINOID_RUNGS[next]}, a little stronger. Finish your bottle first, then tap I’m ready: you’ll start again at 2 nights a week.`}
+                  ? t('8 good weeks with a stronger retinal. To go further, the next step is tretinoin, on prescription only: ask your dermatologist.')
+                  : t('8 good weeks at your full pace. Next: {next}, a little stronger. Finish your bottle first, then tap I’m ready: you’ll start again at 2 nights a week.', { next: t(RETINOID_RUNGS[next]) })}
               </Text>
               <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>
                 <RButton small title={derm ? 'Got it' : 'I’m ready'} onPress={() => answerStepUp(true)} style={{ flex: 1 }} />
@@ -693,18 +723,21 @@ export default function RekodScreen({ navigation }) {
           <Pressable onPress={() => { tap(); navigation.navigate('Premium') }} style={[styles.card, { backgroundColor: C.card, borderColor: C.primary, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center' }]}>
             <Ionicons name="lock-closed-outline" size={20} color={C.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>Your routine stays as it is</Text>
-              <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2, lineHeight: 18 }]}>With Premium, it adapts to your skin every week and the next weeks unlock.</Text>
+              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Your routine stays as it is')}</Text>
+              <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2, lineHeight: 18 }]}>{t('With Premium, it adapts to your skin every week and the next weeks unlock.')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={C.muted} />
           </Pressable>
         ) : due ? (
           <Pressable onPress={() => { tap(); setCheckOpen(true) }} style={({ pressed }) => [styles.banner, { opacity: pressed ? 0.85 : 1 }]}>
             <Ionicons name="pulse-outline" size={20} color={C.onPrimary} />
-            <Text style={[GTYPE.bodyStrong, { color: C.onPrimary, flex: 1 }]}>{plan.maintenance ? 'Your 4-week Rekod review is ready' : 'Your weekly Rekod review is ready'}</Text>
+            <Text style={[GTYPE.bodyStrong, { color: C.onPrimary, flex: 1 }]}>{plan.maintenance ? t('Your 4-week Rekod review is ready') : t('Your weekly Rekod review is ready')}</Text>
             <Ionicons name="chevron-forward" size={18} color={C.onPrimary} />
           </Pressable>
         ) : null}
+
+        {/* Her routine first: what to do today (Lita, 2026-11-12), her progress below it */}
+        <RoutineTabs routine={routine} paused={pausedNights} onOpen={(period, idx) => setSheet({ period, idx })} />
 
         {/* Dekod × Rekod: progress since Day 0, or the invitation to scan */}
         {(() => {
@@ -717,14 +750,14 @@ export default function RekodScreen({ navigation }) {
               <Pressable onPress={() => navigation.navigate('Dekod')} style={[styles.card, { ...glassCard(C) }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <FeatureIcon glossy name="scan-circle-outline" size={20} color={C.primary} />
-                  <Text style={[GTYPE.overline, { color: C.primary, flex: 1 }]}>{finished ? 'Before / after' : 'Your progress since Day 0'}</Text>
+                  <Text style={[GTYPE.overline, { color: C.primary, flex: 1 }]}>{finished ? t('Before / after') : t('Your progress since Day 0')}</Text>
                   <Ionicons name="chevron-forward" size={16} color={C.muted} />
                 </View>
                 {rows.map(r => (
                   <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{r.label}</Text>
+                    <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{t(r.label)}</Text>
                     <Text style={{ color: r.trend === 'better' ? C.success : r.trend === 'worse' ? C.warning : C.muted, fontSize: 13, ...GFW('700') }}>
-                      {r.from ? LEVEL_LABEL[r.from] : 'Not read'} → {r.to ? LEVEL_LABEL[r.to] : 'Not read'}
+                      {r.from ? t(LEVEL_LABEL[r.from]) : t('Not read')} → {r.to ? t(LEVEL_LABEL[r.to]) : t('Not read')}
                     </Text>
                   </View>
                 ))}
@@ -737,18 +770,16 @@ export default function RekodScreen({ navigation }) {
             <Pressable onPress={() => { tap(); navigation.navigate('Dekod') }} style={({ pressed }) => [styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.85 : 1 }]}>
               <FeatureIcon glossy name="scan-circle-outline" size={26} color={C.primary} />
               <View style={{ flex: 1 }}>
-                <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{base ? 'Time for this week’s Dekod' : 'Add your Day 0 with Dekod'}</Text>
-                <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2 }]}>{base ? 'See what changed since Day 0.' : 'A first scan, to see your progress week after week.'}</Text>
+                <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{base ? t('Time for this week’s Dekod') : t('Add your Day 0 with Dekod')}</Text>
+                <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2 }]}>{base ? t('See what changed since Day 0.') : t('A first scan, to see your progress week after week.')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={C.muted} />
             </Pressable>
           )
         })()}
 
-        <RoutineTabs routine={routine} paused={pausedNights} onOpen={(period, idx) => setSheet({ period, idx })} />
-
         <Pressable onPress={leave} hitSlop={10} style={{ alignSelf: 'center', marginTop: SPACING.xl }}>
-          <Text style={[GTYPE.caption, { color: C.muted, ...GFW('600') }]}>Leave my Rekod</Text>
+          <Text style={[GTYPE.caption, { color: C.muted, ...GFW('600') }]}>{t('Leave my Rekod')}</Text>
         </Pressable>
 
         <StepSheet step={sheet && routine?.[sheet.period]?.[sheet.idx]} onClose={() => setSheet(null)} navigation={navigation}
@@ -756,8 +787,8 @@ export default function RekodScreen({ navigation }) {
           onOwn={() => { const s2 = sheet; setSheet(null); setOwn({ period: s2.period, index: s2.idx }) }}
           userId={user?.id} onPick={product => { const s2 = sheet; setSheet(null); chooseOption(s2.period, s2.idx, product) }} />
         <BottomSheetModal visible={checkOpen} onClose={() => setCheckOpen(false)}>
-          <Text style={[styles.sheetTitle, { color: C.text }]}>{plan.maintenance ? 'Is your skin still doing well?' : 'Any stinging or redness this week?'}</Text>
-          <Text style={[GTYPE.caption, { color: C.muted, marginTop: 4 }]}>Your plan adapts to your answer.</Text>
+          <Text style={[styles.sheetTitle, { color: C.text }]}>{plan.maintenance ? t('Is your skin still doing well?') : t('Any stinging or redness this week?')}</Text>
+          <Text style={[GTYPE.caption, { color: C.muted, marginTop: 4 }]}>{t('Your plan adapts to your answer.')}</Text>
           {(() => {
             // A Dekod from the last 3 days points to an answer.
             const week = recentScan(scans, 3)
@@ -772,18 +803,18 @@ export default function RekodScreen({ navigation }) {
                 {!week ? (
                   <Pressable onPress={() => { tap(); setCheckOpen(false); navigation.navigate('Dekod') }} style={[styles.option, { backgroundColor: C.primarySoft, marginTop: SPACING.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
                     <FeatureIcon glossy name="scan-circle-outline" size={22} color={C.primary} />
-                    <Text style={[GTYPE.bodyStrong, { color: C.primary, flex: 1 }]}>Scan with Dekod first</Text>
+                    <Text style={[GTYPE.bodyStrong, { color: C.primary, flex: 1 }]}>{t('Scan with Dekod first')}</Text>
                     <Ionicons name="chevron-forward" size={16} color={C.primary} />
                   </Pressable>
                 ) : null}
                 {suggested ? (
-                  <Text style={[GTYPE.caption, { color: C.primary, marginTop: SPACING.md }]}>{fromJournal === suggested && fromDekod !== suggested ? 'Your journal this week suggests the highlighted answer.' : 'Your latest Dekod suggests the highlighted answer.'}</Text>
+                  <Text style={[GTYPE.caption, { color: C.primary, marginTop: SPACING.md }]}>{fromJournal === suggested && fromDekod !== suggested ? t('Your journal this week suggests the highlighted answer.') : t('Your latest Dekod suggests the highlighted answer.')}</Text>
                 ) : null}
                 <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
                   {[['good', 'All good', purging ? 'Same level while your skin purges' : 'Next week, a little more'], ['little', 'A little', 'We stay at this level'], ['lot', 'A lot', 'We slow down and let your skin rest']].map(([v, l, h]) => (
                     <Pressable key={v} disabled={busy} onPress={async () => { tap(); await checkIn(v); setCheckOpen(false) }} style={({ pressed }) => [styles.option, { backgroundColor: C.card, borderColor: suggested === v ? C.primary : C.border, borderWidth: suggested === v ? 2 : 1, opacity: pressed ? 0.8 : 1 }]}>
-                      <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{l}{suggested === v ? (fromJournal === v && fromDekod !== v ? ' · your journal' : ' · Dekod') : ''}</Text>
-                      <Text style={[GTYPE.caption, { color: C.muted }]}>{h}</Text>
+                      <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t(l)}{suggested === v ? (fromJournal === v && fromDekod !== v ? ` · ${t('your journal')}` : ' · Dekod') : ''}</Text>
+                      <Text style={[GTYPE.caption, { color: C.muted }]}>{t(h)}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -802,10 +833,10 @@ export default function RekodScreen({ navigation }) {
       <Shell navigation={navigation} footer={<RButton title="Start the free quiz" onPress={() => { tap(); setStep('goals') }} />}>
         <View style={[styles.pill, { backgroundColor: C.primarySoft, marginTop: SPACING.md }]}>
           <Ionicons name="diamond" size={11} color={C.plum} />
-          <Text style={[GTYPE.caption, { color: C.plum, ...GFW('700') }]}>{premium ? 'Included in your Premium' : 'Premium · free quiz'}</Text>
+          <Text style={[GTYPE.caption, { color: C.plum, ...GFW('700') }]}>{premium ? t('Included in your Premium') : t('Premium · free quiz')}</Text>
         </View>
-        <Text style={[styles.title, { color: C.text, marginTop: SPACING.md }]}>A skincare plan made for your skin</Text>
-        <Text style={[GTYPE.body, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 22 }]}>Answer a few quick questions and see your plan before you decide.</Text>
+        <Text style={[styles.title, { color: C.text, marginTop: SPACING.md }]}>{t('A skincare plan made for your skin')}</Text>
+        <Text style={[GTYPE.body, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 22 }]}>{t('Answer a few quick questions and see your plan before you decide.')}</Text>
         <View style={{ gap: SPACING.lg, marginTop: SPACING.xxl }}>
           {[
             ['calendar-outline', '4 to 12 weeks, up to 3 goals'],
@@ -814,7 +845,7 @@ export default function RekodScreen({ navigation }) {
           ].map(([icon, text]) => (
             <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.md }}>
               <View style={[styles.howNum, { backgroundColor: C.primarySoft }]}><FeatureIcon name={icon} size={17} color={C.primary} /></View>
-              <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{text}</Text>
+              <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{t(text)}</Text>
             </View>
           ))}
         </View>
@@ -831,8 +862,8 @@ export default function RekodScreen({ navigation }) {
       <Shell navigation={navigation} onBack={() => { setIntroHidden(false); setStep('intro') }}
         footer={<RButton title={picked.length ? 'Continue' : 'Pick at least one goal'} disabled={!picked.length} onPress={() => { tap(); confirmGoals() }} />}>
         {quizProgress('goals')}
-        <Text style={[styles.question, { color: C.text, marginTop: SPACING.xl }]}>What would you like to work on?</Text>
-        <Text style={[GTYPE.body, { color: C.textSecondary, marginTop: 4 }]}>Up to 3 goals that work well together. The first one leads your plan.</Text>
+        <Text style={[styles.question, { color: C.text, marginTop: SPACING.xl }]}>{t('What would you like to work on?')}</Text>
+        <Text style={[GTYPE.body, { color: C.textSecondary, marginTop: 4 }]}>{t('Up to 3 goals that work well together. The first one leads your plan.')}</Text>
         <View style={{ gap: SPACING.sm, marginTop: SPACING.xl }}>
           {GOALS.map(g => {
             const pos = picked.indexOf(g.id)
@@ -846,12 +877,12 @@ export default function RekodScreen({ navigation }) {
               }]}>
                 <FeatureIcon name={GOAL_ICONS[g.id] || 'rekod'} size={20} color={C.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{g.title}</Text>
+                  <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t(g.title)}</Text>
                   <Text style={[GTYPE.caption, { color: C.muted }]}>
-                    {blocker ? `Not with ${goalOf(blocker).title}: ${blocker === 'calm' || g.id === 'calm' ? 'a reactive skin first repairs its barrier, without exfoliation' : 'they work against each other'}` : g.subtitle}
+                    {blocker ? t('Not with {goal}: {why}', { goal: t(goalOf(blocker).title), why: blocker === 'calm' || g.id === 'calm' ? t('a reactive skin first repairs its barrier, without exfoliation') : t('they work against each other') }) : t(g.subtitle)}
                   </Text>
                 </View>
-                {ideas.includes(g.id) && !on ? <Text style={[styles.miniChip, { color: C.primary, backgroundColor: C.primarySoft }]}>From your Dekod</Text> : null}
+                {ideas.includes(g.id) && !on ? <Text style={[styles.miniChip, { color: C.primary, backgroundColor: C.primarySoft }]}>{t('From your Dekod')}</Text> : null}
                 {on ? <View style={styles.pickNum}><Text style={{ color: C.onPrimary, fontSize: 12, ...GFW('800') }}>{pos + 1}</Text></View> : null}
               </Pressable>
             )
@@ -879,41 +910,41 @@ export default function RekodScreen({ navigation }) {
             {locked
               ? <RButton title="Start · 7 days free" onPress={() => { tap(); navigation.navigate('Premium') }} />
               : <RButton title="Start my Rekod" onPress={() => { tap(); adopt() }} loading={busy} />}
-            {locked ? <Text style={[GTYPE.caption, { color: C.muted, textAlign: 'center', marginTop: SPACING.sm }]}>Cancel anytime</Text> : null}
+            {locked ? <Text style={[GTYPE.caption, { color: C.muted, textAlign: 'center', marginTop: SPACING.sm }]}>{t('Cancel anytime')}</Text> : null}
           </>
         )}
       >
-        <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.md }]}>Your plan · {goalsTitle(answers)}</Text>
-        <Text style={[styles.title, { color: C.text }]}>{total} weeks</Text>
-        <Text style={[GTYPE.body, { color: C.textSecondary, marginTop: SPACING.xs, lineHeight: 22 }]}>{draft ? planWhy(draft) : goalOf(answers.goal).why}</Text>
+        <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.md }]}>{t('Your plan')} · {goalsTitleT(t, answers)}</Text>
+        <Text style={[styles.title, { color: C.text }]}>{t('{n} weeks', { n: total })}</Text>
+        <Text style={[GTYPE.body, { color: C.textSecondary, marginTop: SPACING.xs, lineHeight: 22 }]}>{t(draft ? planWhy(draft) : goalOf(answers.goal).why)}</Text>
         {/* Her health comes first (rulebook section 6): one honest line on what Rekod holds back. */}
         {precautionOf(draft) ? (
           <View style={[styles.tileRow, { ...glassCard(C), marginTop: SPACING.md, flexDirection: 'row', gap: SPACING.sm }]}>
             <FeatureIcon name="medkit-outline" size={17} color={C.primary} style={{ marginTop: 2 }} />
-            <Text style={[GTYPE.caption, { color: C.text, flex: 1, lineHeight: 18 }]}>{precautionOf(draft)}</Text>
+            <Text style={[GTYPE.caption, { color: C.text, flex: 1, lineHeight: 18 }]}>{t(precautionOf(draft))}</Text>
           </View>
         ) : null}
 
-        <LabSection style={[styles.section, { color: C.muted }]}>WHAT YOU'LL DO</LabSection>
+        <LabSection style={[styles.section, { color: C.muted }]}>{t("WHAT YOU'LL DO")}</LabSection>
         <View style={[styles.tileRow, { ...glassCard(C) }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
             <FeatureIcon name="sunny-outline" size={17} color={C.primary} />
-            <Text style={[GTYPE.bodyStrong, { color: C.text }]}>Every morning, the same steps</Text>
+            <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Every morning, the same steps')}</Text>
           </View>
-          <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: 6 }]}>{(preview.morning || []).map(x => MORNING_WORDS[x.key] || x.action).join(' → ')}</Text>
+          <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: 6 }]}>{(preview.morning || []).map(x => t(MORNING_WORDS[x.key] || x.action)).join(' → ')}</Text>
         </View>
         {first ? (
           <View style={[styles.tileRow, { ...glassCard(C), marginTop: SPACING.sm }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
               <FeatureIcon name="moon-outline" size={17} color={C.primary} />
-              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>In the evening, it changes through the week</Text>
+              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('In the evening, it changes through the week')}</Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: SPACING.md }}>
               {first.pattern.map((night, i) => {
                 const strong = night === 'retinoid' || night === 'exfoliation'
                 return (
                   <View key={i} style={styles.dayCol}>
-                    <Text style={{ color: C.muted, fontSize: 11 }}>{DAY_LETTERS[i]}</Text>
+                    <Text style={{ color: C.muted, fontSize: 11 }}>{dayLetters[i]}</Text>
                     <View style={[styles.dayDot, { width: 32, height: 32, backgroundColor: strong ? C.primary : C.primarySoft }]}>
                       <FeatureIcon name={NIGHTS[night].icon} size={14} color={strong ? C.onPrimary : C.primary} />
                     </View>
@@ -926,7 +957,7 @@ export default function RekodScreen({ navigation }) {
                 <View key={n} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                   <FeatureIcon name={NIGHTS[n].icon} size={14} color={C.primary} style={{ marginTop: 2 }} />
                   <Text style={[GTYPE.caption, { color: C.textSecondary, flex: 1, lineHeight: 18 }]}>
-                    <Text style={{ color: C.text, ...GFW('700') }}>{n === 'retinoid' ? TREATMENT_LABEL[first.treatment] : NIGHTS[n].label}</Text>: {NIGHT_WORDS[n === 'retinoid' ? first.treatment : n]}
+                    <Text style={{ color: C.text, ...GFW('700') }}>{t(n === 'retinoid' ? TREATMENT_LABEL[first.treatment] : NIGHTS[n].label)}</Text>{t(':')} {t(NIGHT_WORDS[n === 'retinoid' ? first.treatment : n])}
                   </Text>
                 </View>
               ))}
@@ -934,12 +965,12 @@ export default function RekodScreen({ navigation }) {
           </View>
         ) : null}
 
-        <LabSection style={[styles.section, { color: C.muted }]}>WHAT TO EXPECT</LabSection>
+        <LabSection style={[styles.section, { color: C.muted }]}>{t('WHAT TO EXPECT')}</LabSection>
         {[
-          ['Weeks 1 and 2', 'Your skin gets used to the routine. Gentle, no rush.'],
-          activesFrom && activesFrom < total ? [`From week ${activesFrom}`, 'Your actives increase step by step, only if your skin is fine.'] : null,
-          [goalOf(longest).results.replace(/^First change /, 'First change: '), 'Most people notice it around then. Every skin is different.'],
-          [`Week ${total}`, GOAL_END[longest] || 'Your result'],
+          [t('Weeks 1 and 2'), t('Your skin gets used to the routine. Gentle, no rush.')],
+          activesFrom && activesFrom < total ? [t('From week {n}', { n: activesFrom }), t('Your actives increase step by step, only if your skin is fine.')] : null,
+          [t(goalOf(longest).results.replace(/^First change /, 'First change: ')), t('Most people notice it around then. Every skin is different.')],
+          [t('Week {n}', { n: total }), t(GOAL_END[longest] || 'Your result')],
         ].filter(Boolean).map(([when, what], i, arr) => (
           <View key={when} style={{ flexDirection: 'row', gap: SPACING.md }}>
             <View style={{ alignItems: 'center' }}>
@@ -954,24 +985,24 @@ export default function RekodScreen({ navigation }) {
         ))}
         {/* Honest limits, and the treatments worth asking about, for each goal (Lita, 2026-10-24) */}
         <Pressable onPress={() => navigation.navigate('Condition', { id: GOAL_CONDITION[longest] || 'fine-lines' })} hitSlop={6} style={{ marginBottom: SPACING.md }}>
-          <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>What skincare can and can’t do, and the treatments to ask about ›</Text>
+          <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('What skincare can and can’t do, and the treatments to ask about ›')}</Text>
         </Pressable>
 
-        <LabSection style={[styles.section, { color: C.muted }]}>YOUR PRODUCTS</LabSection>
+        <LabSection style={[styles.section, { color: C.muted }]}>{t('YOUR PRODUCTS')}</LabSection>
         <View style={[styles.tileRow, { ...glassCard(C) }]}>
-          <Text style={[GTYPE.body, { color: C.text }]}>{kept ? `${kept} of your own product${kept > 1 ? 's are' : ' is'} kept.` : answers.productPref === 'new' ? 'We suggest a product for each step.' : 'None of your products fits these steps yet: we suggest one for each.'}</Text>
-          <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2 }]}>Every product is checked against your skin. No brand pays to be suggested.</Text>
+          <Text style={[GTYPE.body, { color: C.text }]}>{kept ? (kept > 1 ? t('{n} of your own products are kept.', { n: kept }) : t('{n} of your own product is kept.', { n: kept })) : answers.productPref === 'new' ? t('We suggest a product for each step.') : t('None of your products fits these steps yet: we suggest one for each.')}</Text>
+          <Text style={[GTYPE.caption, { color: C.muted, marginTop: 2 }]}>{t('Every product is checked against your skin. No brand pays to be suggested.')}</Text>
         </View>
         {locked ? (
           <Pressable onPress={() => { tap(); navigation.navigate('Premium') }} style={[styles.tileRow, { borderColor: C.primary, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm }]}>
             <Ionicons name="lock-closed-outline" size={17} color={C.primary} />
-            <Text style={[GTYPE.body, { color: C.primary, flex: 1 }]}>Each step with its product, and your plan week by week</Text>
+            <Text style={[GTYPE.body, { color: C.primary, flex: 1 }]}>{t('Each step with its product, and your plan week by week')}</Text>
           </Pressable>
         ) : (
           <>
             <Pressable onPress={() => { tap(); setFullOpen(true) }} hitSlop={8} style={{ marginTop: SPACING.lg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="calendar-outline" size={15} color={C.primary} />
-              <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>See how your weeks go</Text>
+              <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('See how your weeks go')}</Text>
             </Pressable>
             <RoutineTabs routine={preview} onOpen={(period, idx) => setSheet({ period, idx })} />
           </>
@@ -998,9 +1029,9 @@ export default function RekodScreen({ navigation }) {
   return (
     <Shell navigation={navigation} scroll={false} onBack={() => setStep(step === 'products' ? ((answers.experience || known.actives) === 'used' ? 'priority' : !asked.actives ? 'experience' : !asked.reactivity ? 'sensitive' : 'goals') : step === 'priority' ? (!asked.actives ? 'experience' : !asked.reactivity ? 'sensitive' : 'goals') : step === 'experience' ? (asked.reactivity ? 'goals' : 'sensitive') : 'goals')}>
       {quizProgress(step)}
-      <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.xl }]}>{goalOf(answers.goal).title}</Text>
-      <Text style={[styles.question, { color: C.text }]}>{q.title}</Text>
-      {q.sub ? <Text style={[GTYPE.body, { color: C.textSecondary }]}>{q.sub}</Text> : null}
+      <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.xl }]}>{t(goalOf(answers.goal).title)}</Text>
+      <Text style={[styles.question, { color: C.text }]}>{t(q.title)}</Text>
+      {q.sub ? <Text style={[GTYPE.body, { color: C.textSecondary }]}>{t(q.sub)}</Text> : null}
       <View style={{ gap: SPACING.md, marginTop: SPACING.xl }}>
         {q.options.map(o => {
           const selected = answers[step] === o.v
@@ -1011,7 +1042,7 @@ export default function RekodScreen({ navigation }) {
               borderWidth: selected ? 2 : 1,
               transform: [{ scale: pressed ? 0.98 : 1 }],
             }]}>
-              <Text style={[GTYPE.bodyStrong, { color: C.text, fontSize: 16 }]}>{o.t}</Text>
+              <Text style={[GTYPE.bodyStrong, { color: C.text, fontSize: 16 }]}>{t(o.t)}</Text>
             </Pressable>
           )
         })}
@@ -1063,6 +1094,7 @@ function Ring({ progress, label, sub }) {
 
 // Morning / Evening tabs; each step is a compact row, details open in a sheet.
 function RoutineTabs({ routine, onOpen, paused }) {
+  const t = useT()
   const [tab, setTab] = useState(new Date().getHours() >= 16 ? 'evening' : 'morning')
   const steps = routine?.[tab] || []
   return (
@@ -1071,7 +1103,7 @@ function RoutineTabs({ routine, onOpen, paused }) {
         {[['morning', 'Morning', 'sunny-outline'], ['evening', 'Evening', 'moon-outline']].map(([id, label, icon]) => (
           <Pressable key={id} onPress={() => { tap(); setTab(id) }} style={[styles.segmentItem, tab === id && { backgroundColor: C.primary }]}>
             <FeatureIcon name={icon} size={15} color={tab === id ? C.onPrimary : C.muted} />
-            <Text style={[GTYPE.bodyStrong, { color: tab === id ? C.onPrimary : C.muted, fontSize: 14 }]}>{label}</Text>
+            <Text style={[GTYPE.bodyStrong, { color: tab === id ? C.onPrimary : C.muted, fontSize: 14 }]}>{t(label)}</Text>
           </Pressable>
         ))}
       </View>
@@ -1082,14 +1114,14 @@ function RoutineTabs({ routine, onOpen, paused }) {
               <FeatureIcon name={s.night === 'repair' ? 'bandage-outline' : STEP_ICONS[s.key] || 'ellipse-outline'} size={18} color={C.primary} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), fontSize: 11, letterSpacing: 0.6 }]}>{idx + 1} · {s.action.toUpperCase()}</Text>
-              <Text style={[styles.product, { color: C.text }]} numberOfLines={1}>{s.product || 'Pick a product'}</Text>
+              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), fontSize: 11, letterSpacing: 0.6 }]}>{idx + 1} · {t(s.action).toUpperCase()}</Text>
+              <Text style={[styles.product, { color: C.text }]} numberOfLines={1}>{s.product || t('Pick a product')}</Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                {s.keys?.[0] ? <Text style={[styles.miniChip, { color: C.primary, backgroundColor: C.primarySoft }]}>{s.keys[0].name}</Text> : null}
-                {s.days?.length ? <Text style={[styles.miniChip, { color: C.muted, backgroundColor: C.card }]}>{describeDays(s.days)}</Text> : null}
-                {s.product ? <Text style={[styles.miniChip, { color: s.owned ? C.success : C.primary, backgroundColor: s.owned ? C.successSoft : C.primarySoft }]}>{s.owned ? '✓ Yours' : 'Suggested'}</Text> : null}
-                {PROVEN.includes(s.action) ? <Text style={[styles.miniChip, { color: C.success, backgroundColor: C.successSoft }]}>Proven</Text> : null}
-                {paused?.has(s.night) ? <Text style={[styles.miniChip, { color: C.warning, backgroundColor: C.warningSoft }]}>Paused · 7-day plan</Text> : null}
+                {s.keys?.[0] ? <Text style={[styles.miniChip, { color: C.primary, backgroundColor: C.primarySoft }]}>{t(s.keys[0].name)}</Text> : null}
+                {s.days?.length ? <Text style={[styles.miniChip, { color: C.muted, backgroundColor: C.card }]}>{describeDays(s.days).split(', ').map(d => t(d)).join(', ')}</Text> : null}
+                {s.product ? <Text style={[styles.miniChip, { color: s.owned ? C.success : C.primary, backgroundColor: s.owned ? C.successSoft : C.primarySoft }]}>{s.owned ? t('✓ Yours') : t('Suggested')}</Text> : null}
+                {PROVEN.includes(s.action) ? <Text style={[styles.miniChip, { color: C.success, backgroundColor: C.successSoft }]}>{t('Proven')}</Text> : null}
+                {paused?.has(s.night) ? <Text style={[styles.miniChip, { color: C.warning, backgroundColor: C.warningSoft }]}>{t('Paused · 7-day plan')}</Text> : null}
               </View>
             </View>
             {s.issues?.length || !s.product ? <View style={[styles.warnDot, { backgroundColor: s.issues?.[0]?.level === 'avoid' ? '#CF4F57' : '#C98422' }]} /> : null}
@@ -1105,6 +1137,8 @@ function RoutineTabs({ routine, onOpen, paused }) {
 // like, and what comes in when. A forecast: check-ins can slow it down.
 const NIGHT_PRODUCT_HINT = { exfoliation: 'A gentle exfoliant, picked for your skin when it starts', retinoid: 'Your treatment, picked for your skin when it starts', repair: 'A repair serum', reset: 'Just cleanse and moisturize' }
 function FullPlan({ visible, onClose, plan, routine }) {
+  const t = useT()
+  const dayLetters = t('M T W T F S S').split(' ')
   const [open, setOpen] = useState(null)
   if (!plan) return null
   const weeks = projectRekod(plan)
@@ -1117,21 +1151,21 @@ function FullPlan({ visible, onClose, plan, routine }) {
 <PageBackdrop />
         <View style={[styles.topBar, { paddingTop: SPACING.lg }]}>
           <View style={{ width: 26 }} />
-          <Text style={[GTYPE.overline, { color: C.primary }]}>Your {weeks.length}-week plan</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close"><Ionicons name="close" size={24} color={C.text} /></Pressable>
+          <Text style={[GTYPE.overline, { color: C.primary }]}>{t('Your {n}-week plan', { n: weeks.length })}</Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Close')}><Ionicons name="close" size={24} color={C.text} /></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Text style={[styles.title, { color: C.text }]}>{goalsTitle(plan)}</Text>
+          <Text style={[styles.title, { color: C.text }]}>{goalsTitleT(t, plan)}</Text>
           <Text style={[GTYPE.caption, { color: C.muted, marginTop: 4, lineHeight: 18 }]}>
-            Each week is revealed as you go, adjusted to your weekly Rekod review: if your skin reacts, your plan slows down.
+            {t('Each week is revealed as you go, adjusted to your weekly Rekod review: if your skin reacts, your plan slows down.')}
           </Text>
 
           <View style={[styles.card, { ...glassCard(C) }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <FeatureIcon name="sunny-outline" size={18} color={C.primary} />
-              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>Every morning, all {weeks.length} weeks</Text>
+              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Every morning, all {n} weeks', { n: weeks.length })}</Text>
             </View>
-            {morning.map((m, i) => <Text key={i} style={[GTYPE.caption, { color: C.textSecondary }]}>{i + 1}. {m}</Text>)}
+            {morning.map((m, i) => <Text key={i} style={[GTYPE.caption, { color: C.textSecondary }]}>{i + 1}. {t(m)}</Text>)}
           </View>
 
           <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
@@ -1140,8 +1174,8 @@ function FullPlan({ visible, onClose, plan, routine }) {
               if (w.week > now + 1) {
                 return (
                   <View key={w.week} style={[styles.option, { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }]}>
-                    <Text style={[GTYPE.bodyStrong, { color: C.muted, width: 70 }]}>Week {w.week}</Text>
-                    <Text style={[GTYPE.caption, { color: C.muted, flex: 1 }]}>Revealed in week {w.week - 1}, adjusted to your skin</Text>
+                    <Text style={[GTYPE.bodyStrong, { color: C.muted, width: 70 }]}>{t('Week {n}', { n: w.week })}</Text>
+                    <Text style={[GTYPE.caption, { color: C.muted, flex: 1 }]}>{t('Revealed in week {n}, adjusted to your skin', { n: w.week - 1 })}</Text>
                     <Ionicons name="lock-closed-outline" size={15} color={C.muted} />
                   </View>
                 )
@@ -1151,12 +1185,12 @@ function FullPlan({ visible, onClose, plan, routine }) {
                 <Pressable key={w.week} onPress={() => { tap(); setOpen(isOpen ? -1 : w.week) }}
                   style={[styles.option, { backgroundColor: w.now ? C.primarySoft : C.card, borderWidth: 1, borderColor: w.now ? C.primary : C.border, opacity: w.past ? 0.6 : 1 }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-                    <Text style={[GTYPE.bodyStrong, { color: C.text, width: 70 }]}>Week {w.week}</Text>
-                    <Text style={[GTYPE.caption, { color: C.muted, flex: 1 }]}>{w.phase}</Text>
-                    {w.now ? <Text style={{ color: C.primary, fontSize: 11, ...GFW('800'), letterSpacing: 0.6 }}>NOW</Text> : null}
+                    <Text style={[GTYPE.bodyStrong, { color: C.text, width: 70 }]}>{t('Week {n}', { n: w.week })}</Text>
+                    <Text style={[GTYPE.caption, { color: C.muted, flex: 1 }]}>{t(w.phase)}</Text>
+                    {w.now ? <Text style={{ color: C.primary, fontSize: 11, ...GFW('800'), letterSpacing: 0.6 }}>{t('NOW')}</Text> : null}
                     <FeatureIcon name={isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={C.muted} />
                   </View>
-                  {w.changes.length ? <Text style={[GTYPE.caption, { color: C.primary, marginTop: 4 }]}>{w.changes.join(' · ')}</Text> : null}
+                  {w.changes.length ? <Text style={[GTYPE.caption, { color: C.primary, marginTop: 4 }]}>{w.changes.map(x => tChange(t, x)).join(' · ')}</Text> : null}
                   {isOpen ? (
                     <View style={{ marginTop: SPACING.md, gap: SPACING.sm }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -1164,7 +1198,7 @@ function FullPlan({ visible, onClose, plan, routine }) {
                           const strong = night === 'retinoid' || night === 'exfoliation'
                           return (
                             <View key={i} style={styles.dayCol}>
-                              <Text style={{ color: C.muted, fontSize: 11 }}>{DAY_LETTERS[i]}</Text>
+                              <Text style={{ color: C.muted, fontSize: 11 }}>{dayLetters[i]}</Text>
                               <View style={[styles.dayDot, { width: 30, height: 30, backgroundColor: strong ? C.primary : C.primarySoft }]}>
                                 <FeatureIcon name={NIGHTS[night].icon} size={13} color={strong ? C.onPrimary : C.primary} />
                               </View>
@@ -1177,9 +1211,9 @@ function FullPlan({ visible, onClose, plan, routine }) {
                           <FeatureIcon name={NIGHTS[n].icon} size={15} color={C.primary} style={{ marginTop: 2 }} />
                           <View style={{ flex: 1 }}>
                             <Text style={[GTYPE.caption, { color: C.text, ...GFW('700') }]}>
-                              {n === 'retinoid' ? TREATMENT_LABEL[w.treatment] : NIGHTS[n].label} · {w.pattern.filter(x => x === n).length}×
+                              {t(n === 'retinoid' ? TREATMENT_LABEL[w.treatment] : NIGHTS[n].label)} · {w.pattern.filter(x => x === n).length}×
                             </Text>
-                            <Text style={[GTYPE.caption, { color: C.textSecondary }]}>{productFor(n) || NIGHT_PRODUCT_HINT[n]}</Text>
+                            <Text style={[GTYPE.caption, { color: C.textSecondary }]}>{productFor(n) || t(NIGHT_PRODUCT_HINT[n])}</Text>
                           </View>
                         </View>
                       ))}
@@ -1196,9 +1230,10 @@ function FullPlan({ visible, onClose, plan, routine }) {
 }
 
 function BottomSheetModal({ visible, onClose, children }) {
+  const t = useT()
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('Close')} />
       <View style={styles.bottomSheet}>
         <View style={styles.handle} />
         {children}
@@ -1209,6 +1244,7 @@ function BottomSheetModal({ visible, onClose, children }) {
 
 // A step's details: why, key ingredients, safety, the product page.
 function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPick, userId }) {
+  const t = useT()
   // Other 100% safe products for this step, to choose from.
   const [options, setOptions] = useState(null)
   React.useEffect(() => {
@@ -1222,38 +1258,38 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
     <BottomSheetModal visible={!!s} onClose={onClose}>
       {s ? (
         <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: SPACING.md }}>
-          <Text style={[GTYPE.overline, { color: C.primary }]}>{s.action}{s.days?.length ? ` · ${describeDays(s.days)}` : ''}</Text>
+          <Text style={[GTYPE.overline, { color: C.primary }]}>{t(s.action)}{s.days?.length ? ` · ${describeDays(s.days).split(', ').map(d => t(d)).join(', ')}` : ''}</Text>
           {s.product ? (
             <Text style={[styles.miniChip, { alignSelf: 'flex-start', color: s.owned ? C.success : C.primary, backgroundColor: s.owned ? C.successSoft : C.primarySoft }]}>
-              {s.owned ? '✓ Your product' : 'Suggested for your skin'}
+              {s.owned ? t('✓ Your product') : t('Suggested for your skin')}
             </Text>
           ) : null}
-          <Text style={[styles.sheetTitle, { color: C.text }]}>{s.product || 'No product yet'}</Text>
-          {s.why ? <Text style={[GTYPE.body, { color: C.textSecondary, lineHeight: 22 }]}>{s.why}</Text> : null}
-          {s.tip ? <Text style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 18, marginTop: SPACING.xs }]}>{s.tip}</Text> : null}
+          <Text style={[styles.sheetTitle, { color: C.text }]}>{s.product || t('No product yet')}</Text>
+          {s.why ? <Text style={[GTYPE.body, { color: C.textSecondary, lineHeight: 22 }]}>{tSentences(t, s.why)}</Text> : null}
+          {s.tip ? <Text style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 18, marginTop: SPACING.xs }]}>{tSentences(t, s.tip)}</Text> : null}
           {/* The retinol guide, where she needs it (Lita, 2026-11-10) */}
           {s.night === 'retinoid' && /^Retin[oa]l$/.test(s.action) ? (
             <Pressable onPress={() => { onClose(); navigation.navigate('Article', { id: 'retinol-start' }) }} hitSlop={8} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="book-outline" size={15} color={C.primary} />
-              <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>How to start</Text>
+              <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('How to start')}</Text>
             </Pressable>
           ) : null}
           {s.issues?.length ? (
             <View style={[styles.issueBox, { borderColor: s.issues[0].level === 'avoid' ? '#CF4F57' : '#C98422' }]}>
               <Text style={[GTYPE.caption, { color: s.issues[0].level === 'avoid' ? '#CF4F57' : '#C98422', ...GFW('700') }]}>
-                {s.issues[0].level === 'avoid' ? 'Not recommended for your skin' : 'Not 100% safe for your skin'}
+                {s.issues[0].level === 'avoid' ? t('Not recommended for your skin') : t('Not 100% safe for your skin')}
               </Text>
-              {s.issues.map((i, n) => <Text key={n} style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 18 }]}>• {i.text}{i.detail ? `. ${i.detail}` : ''}</Text>)}
+              {s.issues.map((i, n) => <Text key={n} style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 18 }]}>• {t(i.text)}{i.detail ? `. ${t(i.detail)}` : ''}</Text>)}
             </View>
           ) : null}
           {s.issues?.length && s.product ? (
             <View style={[styles.bestBox, { backgroundColor: C.card }]}>
-              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{s.accepted ? 'You chose to keep it' : 'The best option we found'}</Text>
+              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{s.accepted ? t('You chose to keep it') : t('The best option we found')}</Text>
               <Text style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 18 }]}>
-                No product for this step is 100% safe for your skin yet (because of the points above), so this is the closest match.
+                {t('No product for this step is 100% safe for your skin yet (because of the points above), so this is the closest match.')}
               </Text>
               <Text style={[GTYPE.caption, { color: C.primary, lineHeight: 18, ...GFW('600') }]}>
-                Test it first: a little on the inside of your elbow, morning and evening, for 7 days. Redness, itching or swelling? Stop and remove it. Then start on your face every other evening for the first week.
+                {t('Test it first: a little on the inside of your elbow, morning and evening, for 7 days. Redness, itching or swelling? Stop and remove it. Then start on your face every other evening for the first week.')}
               </Text>
               {!s.accepted ? (
                 <View style={{ gap: SPACING.sm, marginTop: SPACING.sm }}>
@@ -1262,7 +1298,7 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
                 </View>
               ) : (
                 <Pressable onPress={onRemove} hitSlop={8} style={{ marginTop: 4 }}>
-                  <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700') }]}>Remove from my routine</Text>
+                  <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700') }]}>{t('Remove from my routine')}</Text>
                 </Pressable>
               )}
             </View>
@@ -1271,7 +1307,7 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
             <View style={styles.keys}>
               {s.keys.map(k => (
                 <Pressable key={k.id} onPress={() => { onClose(); navigation.navigate('Ingredient', { id: k.id }) }} style={[styles.keyChip, { backgroundColor: C.primarySoft }]}>
-                  <Text style={[GTYPE.caption, { color: C.primary, ...GFW('600') }]}>{k.name}</Text>
+                  <Text style={[GTYPE.caption, { color: C.primary, ...GFW('600') }]}>{t(k.name)}</Text>
                 </Pressable>
               ))}
             </View>
@@ -1279,14 +1315,14 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
           {s.product_id ? <RButton title="See the product" onPress={() => { onClose(); navigation.navigate('Product', { id: s.product_id }) }} /> : null}
           {options?.length ? (
             <View style={{ gap: SPACING.sm }}>
-              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), letterSpacing: 0.6 }]}>OTHER OPTIONS, ALSO 100% SAFE FOR YOU</Text>
+              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), letterSpacing: 0.6 }]}>{t('OTHER OPTIONS, ALSO 100% SAFE FOR YOU')}</Text>
               {options.map(o => (
                 <Pressable key={o.product.id} onPress={() => onPick(o.product)} style={({ pressed }) => [styles.tileRow, { ...glassCard(C), opacity: pressed ? 0.85 : 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{o.label}</Text>
+                    <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t(o.label)}</Text>
                     <Text style={[GTYPE.bodyStrong, { color: C.text }]} numberOfLines={2}>{o.product.brand} {o.product.name}</Text>
                   </View>
-                  <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>Use this</Text>
+                  <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('Use this')}</Text>
                 </Pressable>
               ))}
             </View>
@@ -1356,6 +1392,7 @@ const styles = liveStyles(() => StyleSheet.create({
 
 // Her own product instead of the one we chose: her shelf first, then search.
 function OwnProductPicker({ visible, userId, onClose, onPick }) {
+  const t = useT()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   React.useEffect(() => {
@@ -1372,11 +1409,11 @@ function OwnProductPicker({ visible, userId, onClose, onPick }) {
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.sheet}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={[styles.title, { color: C.text, fontSize: 24 }]}>Your own product</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close"><Ionicons name="close" size={24} color={C.text} /></Pressable>
+          <Text style={[styles.title, { color: C.text, fontSize: 24 }]}>{t('Your own product')}</Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Close')}><Ionicons name="close" size={24} color={C.text} /></Pressable>
         </View>
-        <Text style={[GTYPE.caption, { color: C.muted, marginTop: 4 }]}>{query.trim().length >= 2 ? 'Search results' : 'From your products. Type to search the catalogue.'}</Text>
-        <TextInput value={query} onChangeText={setQuery} placeholder="Search a product or brand" placeholderTextColor={C.muted} style={styles.search} autoFocus />
+        <Text style={[GTYPE.caption, { color: C.muted, marginTop: 4 }]}>{query.trim().length >= 2 ? t('Search results') : t('From your products. Type to search the catalogue.')}</Text>
+        <TextInput value={query} onChangeText={setQuery} placeholder={t('Search a product or brand')} placeholderTextColor={C.muted} style={styles.search} autoFocus />
         <ScrollView keyboardShouldPersistTaps="handled" style={{ marginTop: SPACING.md }}>
           {results.map(p => (
             <Pressable key={p.id} onPress={() => onPick(p)} style={styles.resultRow}>
@@ -1384,7 +1421,7 @@ function OwnProductPicker({ visible, userId, onClose, onPick }) {
               <Text style={[styles.product, { color: C.text }]}>{p.name}</Text>
             </Pressable>
           ))}
-          {!results.length ? <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.lg }]}>No products yet.</Text> : null}
+          {!results.length ? <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.lg }]}>{t('No products yet.')}</Text> : null}
         </ScrollView>
       </View>
     </Modal>

@@ -7,7 +7,7 @@ import { useAuth } from '../utils/AuthContext'
 import { useT } from '../utils/LanguageContext'
 import { useSkinProfile } from '../utils/useSkinProfile'
 import { getMyProducts } from '../utils/catalog'
-import { ISSUES, questionsFor, buildSosPlan, issuesFromSituation, prefilledAnswers } from '../utils/sos-plan'
+import { ISSUES, questionsFor, buildSosPlan, issuesFromSituation, prefilledAnswers, sosTitle } from '../utils/sos-plan'
 import { getActivePlan, startPlan, endPlan, RETURN_LABELS } from '../utils/emergency-state'
 import { isPremiumUser } from '../utils/premium'
 import { syncSmartReminders } from '../utils/notifications'
@@ -171,7 +171,7 @@ export default function EmergencyScreen({ navigation, route }) {
                   <Text key={k} style={[GTYPE.caption, { color: colors.primary, marginTop: SPACING.sm, lineHeight: 18 }]}>{t(tip)}</Text>
                 ))}
                 <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 6 }]}>
-                  <Text style={{ ...GFW('700') }}>{t('Avoid')}: </Text>{t(day.avoid)}
+                  <Text style={{ ...GFW('700') }}>{t('Avoid')}: </Text>{day.avoidList ? day.avoidList.map(x => t(x)).join(', ') : t(day.avoid)}
                 </Text>
                 {day.needs?.length ? (
                   <Pressable onPress={() => navigation.navigate('Suggestions', { needs: day.needs, title: day.title, day: i, ownedOnly: day.ownedOnly, cautions: (plan || active?.situation)?.cautions })}
@@ -208,7 +208,7 @@ export default function EmergencyScreen({ navigation, route }) {
     const s = active.situation
     return (
       <Screen back title={t('Emergency Mode')}>
-        <Text style={[styles.planTitle, { color: colors.text }]}>{t(s.title)}</Text>
+        <Text style={[styles.planTitle, { color: colors.text }]}>{sosTitle(t, s.title)}</Text>
         <Text style={[GTYPE.body, { color: colors.textSecondary }]}>
           {active.phase === 'return' ? t('Plan done · gradual return, day {n} of {total}', { n: active.returnDay, total: active.returnDays }) : t('Day {n} of 7', { n: active.dayIndex + 1 })}
         </Text>
@@ -255,13 +255,13 @@ export default function EmergencyScreen({ navigation, route }) {
         </Pressable>
         {plan.urgent ? (
           <View style={[styles.note, { backgroundColor: colors.dangerSoft }]}>
-            <Text style={[GTYPE.bodyStrong, { color: colors.danger }]}>{t(plan.title)}</Text>
+            <Text style={[GTYPE.bodyStrong, { color: colors.danger }]}>{sosTitle(t, plan.title)}</Text>
             <Text style={[GTYPE.caption, { color: colors.danger, marginTop: 4, lineHeight: 18 }]}>{t(plan.intro)}</Text>
           </View>
         ) : (
           <>
             <Text style={[styles.overline, { color: colors.primary }]}>{t('YOUR 7-DAY PLAN')}</Text>
-            <Text style={[styles.planTitle, { color: colors.text }]}>{t(plan.title)}</Text>
+            <Text style={[styles.planTitle, { color: colors.text }]}>{sosTitle(t, plan.title)}</Text>
             <Text style={[GTYPE.body, { color: colors.textSecondary, marginTop: SPACING.xs }]}>{t(plan.intro)}</Text>
             <Notes notes={plan.notes} />
             <DayList days={plan.days} current={null} />

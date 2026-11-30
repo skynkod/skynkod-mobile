@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { View, Text, Image, Animated, Easing, StyleSheet } from 'react-native'
 import { LIGHT_COLORS } from '../utils/theme'
 import { GFW } from './glossy'
+import { useT } from '../utils/LanguageContext'
 
 // Koda, the skin coach's face (Lita, 2026-11-09): the five expressions of the
 // sign-up, now in the app too: in the chat, after what she does, in empty
@@ -41,6 +42,7 @@ export const useKodaSay = () => useContext(KodaSayContext)
 
 // `bottom`: where the word sits, just above the tab bar.
 export function KodaSayProvider({ children, bottom = 96 }) {
+  const t = useT()
   const [word, setWord] = useState(null)
   const v = useRef(new Animated.Value(0)).current
   const timer = useRef(null)
@@ -59,7 +61,7 @@ export function KodaSayProvider({ children, bottom = 96 }) {
         <Animated.View pointerEvents="none" style={[styles.say, { bottom, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
           <KodaFace mood={word.mood} size={42} />
           <View style={styles.bubble}>
-            <Text style={[styles.text, GFW('500')]}>{word.text}</Text>
+            <Text style={[styles.text, GFW('500')]}>{t(word.text)}</Text>
           </View>
         </Animated.View>
       ) : null}

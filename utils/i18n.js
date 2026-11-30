@@ -3,8 +3,16 @@
 // as a fallback for anything not translated yet). {name}-style placeholders
 // are filled from the second argument: t('Hi {name}', { name }).
 
-// French is switched off until the design is final; turn it back on with 'fr'.
-export const SUPPORTED_LANGUAGES = ['en']
+import frOnboarding from './i18n-fr/onboarding'
+import frDaily from './i18n-fr/daily'
+import frRekod from './i18n-fr/rekod'
+import frAccount from './i18n-fr/account'
+import frContent from './i18n-fr/content'
+import frExtra from './i18n-fr/extra'
+import frShared from './i18n-fr/shared'
+
+// English and French (French switched on 2026-11-30: Lita needs it for version 1).
+export const SUPPORTED_LANGUAGES = ['en', 'fr']
 
 const fr = {
   // ---------- Common ----------
@@ -112,11 +120,62 @@ const fr = {
   'Get started': 'Commencer',
 }
 
-const DICTIONARIES = { fr }
+// The French of each part of the app lives in its own file (translated 2026-11-30).
+const DICTIONARIES = { fr: { ...fr, ...frOnboarding, ...frDaily, ...frRekod, ...frAccount, ...frContent, ...frExtra, ...frShared } }
+
+// Sentences built in code ("Contains shea butter, which you want to avoid") are
+// translated from their pattern ('Contains {x}, which you want to avoid'): each
+// {part} is read from the English sentence and translated too when it can be.
+const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const patternsOf = {}
+const patterns = language => {
+  if (patternsOf[language]) return patternsOf[language]
+  const dict = DICTIONARIES[language] || {}
+  patternsOf[language] = Object.entries(dict)
+    // Only real sentences: a short pattern like 'Level {n}' would also catch "Level up".
+    .filter(([key]) => /\{\w+\}/.test(key) && key.replace(/\{\w+\}/g, '').replace(/[^A-Za-z]/g, '').length >= 8)
+    .sort((a, b) => b[0].length - a[0].length)
+    .map(([key, value]) => ({
+      re: new RegExp(`^${key.split(/\{\w+\}/).map(escape).join('(.+?)')}$`),
+      names: [...key.matchAll(/\{(\w+)\}/g)].map(m => m[1]),
+      value,
+    }))
+  return patternsOf[language]
+}
+const lowerOf = {}
+const piece = (language, text) => {
+  const dict = DICTIONARIES[language] || {}
+  if (dict[text] != null) return dict[text]
+  if (!lowerOf[language]) lowerOf[language] = Object.fromEntries(Object.entries(dict).map(([k, v]) => [k.toLowerCase(), v]))
+  const low = lowerOf[language][text.toLowerCase()]
+  if (low != null) return text[0] === text[0].toLowerCase() ? low.charAt(0).toLowerCase() + low.slice(1) : low
+  // A list ("dry skin, acne and redness"): each item.
+  if (/, | and /.test(text)) {
+    const items = text.split(/, | and /)
+    const done = items.map(i => piece(language, i))
+    if (done.some((d, i) => d !== items[i])) return done.length > 1 ? `${done.slice(0, -1).join(', ')} ${language === 'fr' ? 'et' : 'and'} ${done[done.length - 1]}` : done[0]
+  }
+  return text
+}
+const cache = {}
+const fromPattern = (language, text) => {
+  const key = `${language}|${text}`
+  if (key in cache) return cache[key]
+  let out = null
+  for (const p of patterns(language)) {
+    const m = text.match(p.re)
+    if (!m) continue
+    out = p.names.reduce((acc, name, i) => acc.split(`{${name}}`).join(piece(language, m[i + 1])), p.value)
+    break
+  }
+  cache[key] = out
+  return out
+}
 
 export const translate = (language, text, vars) => {
   if (typeof text !== 'string') return text
-  let out = DICTIONARIES[language]?.[text] ?? text
+  const dict = DICTIONARIES[language]
+  let out = dict?.[text] ?? (dict && !vars ? fromPattern(language, text) : null) ?? text
   if (vars) {
     for (const [key, value] of Object.entries(vars)) out = out.split(`{${key}}`).join(String(value))
   }

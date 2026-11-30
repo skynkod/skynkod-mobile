@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { Card, useColors } from './ui'
 import { useT } from '../utils/LanguageContext'
+import { translate } from '../utils/i18n'
 import { shelfReview, SHELF_GROUPS } from '../utils/shelf-review'
 import { weekAudit } from '../utils/week-audit'
 import { shelfLife } from '../utils/shelf-life'
@@ -16,6 +17,8 @@ import FeatureIcon from './FeatureIcon'
 export default function ShelfReview({ rows = [], profile, stop, style }) {
   const colors = useColors()
   const t = useT()
+  // Sentences with {parts}: filled in English first, then read from their pattern, so each part is translated too.
+  const tf = (text, params) => t(params ? translate('en', text, params) : text)
   const navigation = useNavigation()
   const [open, setOpen] = useState(null)
   const owned = rows.filter(r => r.status === 'owned' && r.product).map(r => ({ product: r.product, life: shelfLife(r) }))
@@ -53,8 +56,8 @@ export default function ShelfReview({ rows = [], profile, stop, style }) {
               </Pressable>
               {open === g.key && stop.premium ? list.map((x, i) => (
                 <Pressable key={x.product?.id || i} disabled={!x.product} onPress={() => navigation.navigate('Product', { id: x.product.id })} style={styles.item}>
-                  <Text style={[GTYPE.caption, { color: colors.text, ...GFW('600') }]} numberOfLines={1}>{x.product ? x.product.name : t(x.label, x.params)}</Text>
-                  {x.why ? <Text style={[GTYPE.caption, { color: colors.textSecondary, lineHeight: 17 }]}>{t(x.why.text, x.why.params)}</Text> : null}
+                  <Text style={[GTYPE.caption, { color: colors.text, ...GFW('600') }]} numberOfLines={1}>{x.product ? x.product.name : tf(x.label, x.params)}</Text>
+                  {x.why ? <Text style={[GTYPE.caption, { color: colors.textSecondary, lineHeight: 17 }]}>{tf(x.why.text, x.why.params)}</Text> : null}
                 </Pressable>
               )) : null}
             </View>

@@ -36,7 +36,7 @@ export default function SkinReportScreen() {
   const create = async () => {
     setBusy(true)
     try {
-      await shareReport(user.id, { questions, language })
+      await shareReport(user.id, { questions, language, t })
       track('skin_report')
     } catch (error) {
       await logError('SkinReport_create', error)

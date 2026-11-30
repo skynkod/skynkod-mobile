@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { SPACING, livePalette, liveStyles } from '../utils/theme'
 import { GTYPE, GFW, PageBackdrop, GlossyFill, LabLoader } from './glossy'
+import { useT } from '../utils/LanguageContext'
 
 // The space shared by Skynkod's Premium features (same look as Rekod): light
 // and calm like the rest of the app, deep plum for what is Premium, a close
@@ -18,31 +19,32 @@ export const tap = () => { Haptics.selectionAsync().catch(() => {}) }
 
 export function PremiumShell({ label, overline, title, subtitle, footer, children, onBack, scroll = true }) {
   const navigation = useNavigation()
+  const t = useT()
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: P.solid || P.bg }}>
       <PageBackdrop />
       <View style={styles.topBar}>
         {onBack ? (
-          <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
+          <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Back')}>
             <Ionicons name="chevron-back" size={26} color={P.text} />
           </Pressable>
         ) : <View style={{ width: 26 }} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <Ionicons name="diamond" size={12} color={P.plum} />
-          <Text style={[GTYPE.overline, { color: P.plum }]}>{label}</Text>
+          <Text style={[GTYPE.overline, { color: P.plum }]}>{t(label)}</Text>
         </View>
         {/* A way out inside its steps only: at the tab's own page the tab bar is the way (Lita, 2026-11-09) */}
         {onBack ? (
-          <Pressable onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+          <Pressable onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Close')}>
             <Ionicons name="close" size={24} color={P.text} />
           </Pressable>
         ) : <View style={{ width: 24 }} />}
       </View>
       {scroll ? (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {overline ? <Text style={[GTYPE.overline, { color: P.primary }]}>{overline}</Text> : null}
-          {title ? <Text style={[styles.title, { color: P.text }]}>{title}</Text> : null}
-          {subtitle ? <Text style={[GTYPE.body, { color: P.muted, marginTop: 4, lineHeight: 22 }]}>{subtitle}</Text> : null}
+          {overline ? <Text style={[GTYPE.overline, { color: P.primary }]}>{t(overline)}</Text> : null}
+          {title ? <Text style={[styles.title, { color: P.text }]}>{t(title)}</Text> : null}
+          {subtitle ? <Text style={[GTYPE.body, { color: P.muted, marginTop: 4, lineHeight: 22 }]}>{t(subtitle)}</Text> : null}
           {children}
         </ScrollView>
       ) : <View style={[styles.scroll, { flex: 1 }]}>{children}</View>}
@@ -77,6 +79,7 @@ export const PLoading = ({ label }) => (
 
 // Swipeable intro: [{ icon, title, text }].
 export function Carousel({ slides }) {
+  const t = useT()
   const [page, setPage] = useState(0)
   const [width, setWidth] = useState(0)
   return (
@@ -86,8 +89,8 @@ export function Carousel({ slides }) {
         {slides.map(s => (
           <View key={s.title} style={[styles.slide, { width }]}>
             <View style={styles.slideIcon}><FeatureIcon name={s.icon} size={44} color={P.primary} /></View>
-            <Text style={[styles.slideTitle, { color: P.text }]}>{s.title}</Text>
-            <Text style={[GTYPE.body, { color: P.textSecondary, textAlign: 'center', marginTop: SPACING.md, lineHeight: 22 }]}>{s.text}</Text>
+            <Text style={[styles.slideTitle, { color: P.text }]}>{t(s.title)}</Text>
+            <Text style={[GTYPE.body, { color: P.textSecondary, textAlign: 'center', marginTop: SPACING.md, lineHeight: 22 }]}>{t(s.text)}</Text>
           </View>
         ))}
       </ScrollView>

@@ -6,6 +6,7 @@ import { KodaFace } from './Koda'
 import { Button, Input } from './ui'
 import { PageBackdrop, GlossyScope, GTYPE } from './glossy'
 import { reportError, flushErrors, sendCrashNote } from '../utils/analytics'
+import { useT } from '../utils/LanguageContext'
 
 // The safety net (technical audit, Lita 2026-11-11): when a screen breaks, a calm
 // page with Koda's curious face instead of a blank or closed app. The error goes
@@ -13,6 +14,9 @@ import { reportError, flushErrors, sendCrashNote } from '../utils/analytics'
 // can add a few words of her own, sent straight to the team (Lita, 2026-11-11).
 function CrashScreen({ onRetry, crash }) {
   const { colors, gloss } = useTheme()
+  // English if the language itself is what broke.
+  let t = s => s
+  try { t = useT() } catch {}
   // The deeper charter mauve for the links: the glossy light mauve is too pale on the backdrop.
   const link = gloss?.mauve || colors.primary
   const [writing, setWriting] = useState(false)
@@ -37,25 +41,25 @@ function CrashScreen({ onRetry, crash }) {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.page, { backgroundColor: colors.bg }]}>
       <PageBackdrop />
       <KodaFace mood="curious" size={96} float />
-      <Text style={[GTYPE.subheading, styles.center, { color: colors.text, marginTop: SPACING.lg }]}>Something went wrong</Text>
-      <Text style={[GTYPE.body, styles.center, { color: colors.muted, marginTop: 6, maxWidth: 280 }]}>Your routine and your data are safe.</Text>
+      <Text style={[GTYPE.subheading, styles.center, { color: colors.text, marginTop: SPACING.lg }]}>{t('Something went wrong')}</Text>
+      <Text style={[GTYPE.body, styles.center, { color: colors.muted, marginTop: 6, maxWidth: 280 }]}>{t('Your routine and your data are safe.')}</Text>
       {writing ? (
         <View style={{ alignSelf: 'stretch', marginTop: SPACING.xl }}>
-          <Input value={note} onChangeText={setNote} multiline maxLength={1000} autoFocus placeholder="What were you doing when it happened?" />
-          {failed ? <Text style={[GTYPE.caption, styles.center, { color: colors.danger, marginBottom: SPACING.sm }]}>Not sent. Check your connection and try again.</Text> : null}
-          <Button title="Send" onPress={send} loading={sending} disabled={!note.trim()} />
+          <Input value={note} onChangeText={setNote} multiline maxLength={1000} autoFocus placeholder={t('What were you doing when it happened?')} />
+          {failed ? <Text style={[GTYPE.caption, styles.center, { color: colors.danger, marginBottom: SPACING.sm }]}>{t('Not sent. Check your connection and try again.')}</Text> : null}
+          <Button title={t('Send')} onPress={send} loading={sending} disabled={!note.trim()} />
           <Pressable onPress={() => setWriting(false)} accessibilityRole="button" hitSlop={10} style={{ marginTop: SPACING.lg, alignSelf: 'center' }}>
-            <Text style={[GTYPE.caption, { color: link }]}>Cancel</Text>
+            <Text style={[GTYPE.caption, { color: link }]}>{t('Cancel')}</Text>
           </Pressable>
         </View>
       ) : (
         <>
-          <Button title="Try again" onPress={onRetry} style={{ marginTop: SPACING.xl, alignSelf: 'stretch' }} />
+          <Button title={t('Try again')} onPress={onRetry} style={{ marginTop: SPACING.xl, alignSelf: 'stretch' }} />
           {sent ? (
-            <Text style={[GTYPE.caption, { color: colors.muted, marginTop: SPACING.lg }]}>Thank you, we've got it.</Text>
+            <Text style={[GTYPE.caption, { color: colors.muted, marginTop: SPACING.lg }]}>{t("Thank you, we've got it.")}</Text>
           ) : (
             <Pressable onPress={() => setWriting(true)} accessibilityRole="button" hitSlop={10} style={{ marginTop: SPACING.lg }}>
-              <Text style={[GTYPE.caption, { color: link }]}>Tell us what happened</Text>
+              <Text style={[GTYPE.caption, { color: link }]}>{t('Tell us what happened')}</Text>
             </Pressable>
           )}
         </>

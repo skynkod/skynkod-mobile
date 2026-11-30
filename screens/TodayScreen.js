@@ -40,6 +40,7 @@ import { spacingState, spaceActives, restoreActives, dismissSpacing } from '../u
 import { currentSeason, SEASONS } from '../utils/seasons'
 import * as Location from 'expo-location'
 import { getActivePlan, RETURN_LABELS } from '../utils/emergency-state'
+import { sosTitle } from '../utils/sos-plan'
 import { currentRoutine, withPauses, withLipsStep } from '../utils/current-routine'
 import { takeNewThanks } from '../utils/contributions'
 import { skinDay, sunriseOn, skinDayKey } from '../utils/skin-day'
@@ -751,7 +752,7 @@ export default function TodayScreen({ navigation, route }) {
           {/* A 7-day plan shows its own name and icon: a sunburn or waxing plan isn't "reacting" skin */}
           <FeatureIcon name={sos.plan && !['pregnant', 'breastfeeding'].includes(pregnancy) ? (sos.plan.situation.icon || 'flame-outline') : 'heart-outline'} size={14} color={colors.primary} />
           <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>
-            {pregnancy === 'pregnant' ? t('Pregnancy mode') : pregnancy === 'breastfeeding' ? t('Breastfeeding mode') : sos.plan.situation.title ? t(sos.plan.situation.title) : t('My skin is reacting')}
+            {pregnancy === 'pregnant' ? t('Pregnancy mode') : pregnancy === 'breastfeeding' ? t('Breastfeeding mode') : sos.plan.situation.title ? sosTitle(t, sos.plan.situation.title) : t('My skin is reacting')}
           </Text>
         </Pressable>
       ) : null}
@@ -837,7 +838,7 @@ export default function TodayScreen({ navigation, route }) {
               ? (sos.plan.comingBack
                 ? t('Gradual return · today, {what} comes back', { what: t(RETURN_LABELS[sos.plan.comingBack]).toLowerCase() })
                 : t('Gradual return · day {day} of {total}', { day: sos.plan.returnDay, total: sos.plan.returnDays }))
-              : t('Day {day} of 7 · {title}', { day: sos.plan.dayIndex + 1, title: t(sos.plan.situation.title) })}
+              : t('Day {day} of 7 · {title}', { day: sos.plan.dayIndex + 1, title: sosTitle(t, sos.plan.situation.title) })}
           </Text>
           <Ionicons name="chevron-forward" size={14} color={colors.muted} />
         </Pressable>

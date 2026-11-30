@@ -7,6 +7,7 @@ import { SKIN_TYPES } from '../utils/constants'
 import { Screen, Card, Button, useColors } from '../components/ui'
 import { SPACING, RADIUS } from '../utils/theme'
 import { GTYPE, GFW, RulerTicks } from '../components/glossy'
+import { useT } from '../utils/LanguageContext'
 
 const QUESTIONS = [
   {
@@ -41,6 +42,7 @@ const QUESTIONS = [
 export default function SkinTypeQuizScreen({ route }) {
   const { userId } = route.params
   const colors = useColors()
+  const tr = useT()
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers] = useState([])
   const [result, setResult] = useState(null)
@@ -73,7 +75,7 @@ export default function SkinTypeQuizScreen({ route }) {
       setSaved(true)
     } catch (error) {
       await logError('SkinTypeQuizScreen_save', error, { userId, result })
-      Alert.alert('Error', 'Failed to save result. Please try again.')
+      Alert.alert(tr('Error'), tr('Failed to save result. Please try again.'))
     } finally {
       setSaving(false)
     }
@@ -84,20 +86,20 @@ export default function SkinTypeQuizScreen({ route }) {
     const info = SKIN_TYPES[result.toLowerCase()] || Object.values(SKIN_TYPES).find(s => s.name === result)
     return (
       <Screen back>
-        <Text style={[GTYPE.overline, { color: colors.primary, marginTop: SPACING.xl }]}>Your skin type</Text>
+        <Text style={[GTYPE.overline, { color: colors.primary, marginTop: SPACING.xl }]}>{tr('Your skin type')}</Text>
         <Card tone="soft" style={styles.resultCard}>
-          <Text style={[styles.headline, { color: colors.primary, textAlign: 'center' }]}>{result}</Text>
-          <Text style={[GTYPE.body, { color: colors.textSecondary, textAlign: 'center', marginTop: SPACING.sm }]}>{info?.description}</Text>
+          <Text style={[styles.headline, { color: colors.primary, textAlign: 'center' }]}>{tr(result)}</Text>
+          <Text style={[GTYPE.body, { color: colors.textSecondary, textAlign: 'center', marginTop: SPACING.sm }]}>{tr(info?.description)}</Text>
         </Card>
         {saved ? (
           <View style={[styles.savedRow, { backgroundColor: colors.successSoft }]}>
             <Ionicons name="checkmark-circle" size={20} color={colors.success} />
-            <Text style={[GTYPE.bodyStrong, { color: colors.success }]}>Saved — your routines now use it</Text>
+            <Text style={[GTYPE.bodyStrong, { color: colors.success }]}>{tr('Saved — your routines now use it')}</Text>
           </View>
         ) : (
-          <Button title="Save my skin type" onPress={save} loading={saving} />
+          <Button title={tr('Save my skin type')} onPress={save} loading={saving} />
         )}
-        <Button title="Retake quiz" variant="ghost" onPress={restart} style={{ marginTop: SPACING.sm }} />
+        <Button title={tr('Retake quiz')} variant="ghost" onPress={restart} style={{ marginTop: SPACING.sm }} />
       </Screen>
     )
   }
@@ -110,8 +112,8 @@ export default function SkinTypeQuizScreen({ route }) {
         <View style={[styles.progressFill, { backgroundColor: colors.primary, width: `${((current + 1) / QUESTIONS.length) * 100}%` }]} />
         <RulerTicks />
       </View>
-      <Text style={[GTYPE.overline, { color: colors.primary, marginTop: SPACING.xl }]}>{`Question ${current + 1} of ${QUESTIONS.length}`}</Text>
-      <Text style={[styles.headline, { color: colors.text }]}>{q.question}</Text>
+      <Text style={[GTYPE.overline, { color: colors.primary, marginTop: SPACING.xl }]}>{tr('Question {n} of {total}', { n: current + 1, total: QUESTIONS.length })}</Text>
+      <Text style={[styles.headline, { color: colors.text }]}>{tr(q.question)}</Text>
       <View style={styles.choices}>
         {q.answers.map(a => (
           <Pressable
@@ -122,7 +124,7 @@ export default function SkinTypeQuizScreen({ route }) {
               { backgroundColor: pressed ? colors.primarySoft : colors.card, borderColor: pressed ? colors.primary : colors.border, transform: [{ scale: pressed ? 0.98 : 1 }] },
             ]}
           >
-            <Text style={[styles.choiceLabel, { color: colors.text }]}>{a.text}</Text>
+            <Text style={[styles.choiceLabel, { color: colors.text }]}>{tr(a.text)}</Text>
           </Pressable>
         ))}
       </View>

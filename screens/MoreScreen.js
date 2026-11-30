@@ -75,10 +75,10 @@ const JOURNAL_TILE = { name: 'Journal', label: 'Journal', subtitle: 'Log how you
 const HIDDEN = ['Photos', 'Scanner', 'Quiz', 'Budget', 'PregnancySafe', 'SkinTimeline', 'SkinReport']
 // Write to the team (Lita, 2026-11-09): an email to support@ with the app version already in it.
 const CONTACT_TILE = { name: 'Contact', label: 'Contact us', subtitle: 'support@skynkod.com', icon: 'mail-outline', group: 'account' }
-const writeToUs = () => {
+const writeToUs = t => {
   const about = `Skynkod ${Constants.expoConfig?.version || ''} · ${Platform.OS} ${Platform.Version}`
   Linking.openURL(`mailto:support@skynkod.com?subject=${encodeURIComponent('Skynkod')}&body=${encodeURIComponent(`\n\n—\n${about}`)}`)
-    .catch(() => Alert.alert('support@skynkod.com', 'Write to us at this address from your email app.'))
+    .catch(() => Alert.alert('support@skynkod.com', t('Write to us at this address from your email app.')))
 }
 const byGroup = group => [ROUTINES_TILE, JOURNAL_TILE, ...MORE_SCREENS, CONTACT_TILE].filter(s => s.group === group && !HIDDEN.includes(s.name))
 
@@ -101,10 +101,10 @@ function MoreScreenInner({ navigation }) {
   const [loggingOut, setLoggingOut] = useState(false)
 
   const confirmLogout = () => {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('Log out'), t('Are you sure you want to log out?'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Log out',
+        text: t('Log out'),
         style: 'destructive',
         onPress: async () => {
           setLoggingOut(true)
@@ -112,7 +112,7 @@ function MoreScreenInner({ navigation }) {
             await logout()
           } catch (error) {
             await logError('MoreScreen_logout', error, {}, 'warn')
-            Alert.alert('Error', error?.message || 'Logout failed. Please try again.')
+            Alert.alert(t('Error'), t(error?.message || 'Logout failed. Please try again.'))
             setLoggingOut(false)
           }
         },
@@ -121,7 +121,7 @@ function MoreScreenInner({ navigation }) {
   }
 
   return (
-    <Screen back title="Profile">
+    <Screen back title={t('Profile')}>
       {/* Who she is, and where she is in her skin journey */}
       <Pressable onPress={() => open('Journey')} style={({ pressed }) => [styles.profile, { ...glassCard(colors), borderColor: colors.border, opacity: pressed ? 0.9 : 1 }]}>
         <View style={styles.profileTop}>
@@ -148,18 +148,18 @@ function MoreScreenInner({ navigation }) {
         ) : null}
       </Pressable>
 
-      <SectionHeader title="Track" style={{ marginTop: SPACING.xl }} />
+      <SectionHeader title={t('Track')} style={{ marginTop: SPACING.xl }} />
       <Card padded={false} style={styles.listCard}>
         {tracking.map((item, idx, arr) => (
-          <ListRow key={item.name} icon={item.icon} glossy title={item.label} subtitle={item.subtitle} onPress={() => open(item.name)} last={idx === arr.length - 1}
+          <ListRow key={item.name} icon={item.icon} glossy title={t(item.label)} subtitle={t(item.subtitle)} onPress={() => open(item.name)} last={idx === arr.length - 1}
             right={item.premium ? <Ionicons name="diamond" size={14} color={LIGHT_COLORS.secondary} /> : undefined} />
         ))}
       </Card>
 
-      <SectionHeader title="Learn & care" style={{ marginTop: SPACING.xl }} />
+      <SectionHeader title={t('Learn & care')} style={{ marginTop: SPACING.xl }} />
       <Card padded={false} style={styles.listCard}>
         {byGroup('learn').map((item, idx, arr) => (
-          <ListRow key={item.name} icon={item.icon} glossy title={item.label} subtitle={item.subtitle} onPress={() => open(item.name)} last={idx === arr.length - 1} />
+          <ListRow key={item.name} icon={item.icon} glossy title={t(item.label)} subtitle={t(item.subtitle)} onPress={() => open(item.name)} last={idx === arr.length - 1} />
         ))}
       </Card>
 
@@ -195,21 +195,21 @@ function MoreScreenInner({ navigation }) {
         </Text>
       </Card>
 
-      <SectionHeader title="Account" style={{ marginTop: SPACING.xl }} />
+      <SectionHeader title={t('Account')} style={{ marginTop: SPACING.xl }} />
       <Card padded={false} style={styles.listCard}>
         {byGroup('account').map((item, idx, arr) => (
-          <ListRow key={item.name} icon={item.icon} glossy title={item.label} subtitle={item.subtitle} onPress={() => (item === CONTACT_TILE ? writeToUs() : open(item.name))} last={idx === arr.length - 1} />
+          <ListRow key={item.name} icon={item.icon} glossy title={t(item.label)} subtitle={t(item.subtitle)} onPress={() => (item === CONTACT_TILE ? writeToUs(t) : open(item.name))} last={idx === arr.length - 1} />
         ))}
       </Card>
 
       {admin ? (
         <>
-          <SectionHeader title="Skynkod team" style={{ marginTop: SPACING.xl }} />
+          <SectionHeader title={t('Skynkod team')} style={{ marginTop: SPACING.xl }} />
           <Card padded={false} style={styles.listCard}>
-            <ListRow icon="diamond-outline" title="See the app as Premium" subtitle={viewPremium ? 'On: every Premium feature is open' : 'Off: you see the app as a free user'}
+            <ListRow icon="diamond-outline" title={t('See the app as Premium')} subtitle={viewPremium ? t('On: every Premium feature is open') : t('Off: you see the app as a free user')}
               right={<Switch value={viewPremium} onValueChange={toggleView} trackColor={{ true: colors.primary }} />} />
             {byGroup('admin').map((item, idx, arr) => (
-              <ListRow key={item.name} icon={item.icon} glossy title={item.label} subtitle={item.subtitle} onPress={() => open(item.name)} last={idx === arr.length - 1} />
+              <ListRow key={item.name} icon={item.icon} glossy title={t(item.label)} subtitle={t(item.subtitle)} onPress={() => open(item.name)} last={idx === arr.length - 1} />
             ))}
           </Card>
         </>
@@ -222,7 +222,7 @@ function MoreScreenInner({ navigation }) {
         style={({ pressed }) => [styles.logout, { borderColor: colors.border, opacity: pressed || loggingOut ? 0.6 : 1 }]}
       >
         {loggingOut ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
-        <Text style={[GTYPE.bodyStrong, { color: colors.danger }]}>Log out</Text>
+        <Text style={[GTYPE.bodyStrong, { color: colors.danger }]}>{t('Log out')}</Text>
       </Pressable>
     </Screen>
   )

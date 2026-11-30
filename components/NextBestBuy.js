@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { Card, useColors } from './ui'
 import { useT } from '../utils/LanguageContext'
+import { translate } from '../utils/i18n'
 import { nextBestBuys } from '../utils/next-buy'
 import { shelfLife } from '../utils/shelf-life'
 import { SPACING } from '../utils/theme'
@@ -14,6 +15,8 @@ import { GTYPE, GFW } from './glossy'
 export default function NextBestBuy({ rows = [], profile, premium, style }) {
   const colors = useColors()
   const t = useT()
+  // Sentences with {parts}: filled in English first, then read from their pattern, so each part is translated too.
+  const tf = (text, params) => t(params ? translate('en', text, params) : text)
   const navigation = useNavigation()
   const owned = rows.filter(r => r.status === 'owned' && r.product).map(r => ({ product: r.product, life: shelfLife(r) }))
   const toBuy = rows.filter(r => r.status === 'to_buy' && r.product).map(r => r.product)
@@ -29,11 +32,11 @@ export default function NextBestBuy({ rows = [], profile, premium, style }) {
           <Text style={[styles.rank, { color: colors.primary }]}>#{i + 1}</Text>
           <View style={{ flex: 1 }}>
             <Text style={[GTYPE.bodyStrong, { color: colors.text }]} numberOfLines={2}>
-              {x.product ? x.product.name : t(x.label, x.params)}{x.kind === 'list' ? <Text style={[GTYPE.caption, { color: colors.muted, ...GFW('400') }]}> · {t('in your list')}</Text> : null}
+              {x.product ? x.product.name : tf(x.label, x.params)}{x.kind === 'list' ? <Text style={[GTYPE.caption, { color: colors.muted, ...GFW('400') }]}> · {t('in your list')}</Text> : null}
             </Text>
-            <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 2, lineHeight: 18 }]}>{t(x.text, x.params)}</Text>
+            <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 2, lineHeight: 18 }]}>{tf(x.text, x.params)}</Text>
             {x.query ? (
-              <Pressable onPress={() => navigation.navigate('Search', { query: t(x.query) })} hitSlop={6} style={{ marginTop: 4 }}>
+              <Pressable onPress={() => navigation.navigate('Search', { query: x.query })} hitSlop={6} style={{ marginTop: 4 }}>
                 <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{t('Find one')} ›</Text>
               </Pressable>
             ) : null}
@@ -48,7 +51,7 @@ export default function NextBestBuy({ rows = [], profile, premium, style }) {
             <Pressable key={x.product.id} onPress={() => navigation.navigate('Product', { id: x.product.id })} style={styles.skip}>
               <Ionicons name="remove-circle-outline" size={15} color={colors.warning} style={{ marginTop: 2 }} />
               <Text style={[GTYPE.caption, { color: colors.text, flex: 1, lineHeight: 18 }]}>
-                <Text style={{ ...GFW('700') }}>{x.product.name}</Text>: {t(x.text, x.params)}
+                <Text style={{ ...GFW('700') }}>{x.product.name}</Text>: {tf(x.text, x.params)}
               </Text>
             </Pressable>
           ))}

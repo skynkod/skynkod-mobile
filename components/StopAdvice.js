@@ -6,6 +6,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { useColors } from './ui'
 import { usePremium } from './PremiumLock'
 import { useT } from '../utils/LanguageContext'
+import { translate } from '../utils/i18n'
 import { getUserRoutines, saveRoutine } from '../utils/routines-service'
 import { getProductsByIds } from '../utils/catalog'
 import { getProductReactions } from '../utils/journal-day'
@@ -75,6 +76,8 @@ const ICON = { notHelping: 'trending-down', reaction: 'alert-circle', unsuitable
 export default function StopAdvice({ advice, product, inRoutine, premium, onStop, onKeep, style }) {
   const colors = useColors()
   const t = useT()
+  // Sentences with {parts}: filled in English first, then read from their pattern, so each part is translated too.
+  const tf = (text, params) => t(params ? translate('en', text, params) : text)
   const navigation = useNavigation()
   const [busy, setBusy] = useState(false)
   if (!advice) return null
@@ -109,7 +112,7 @@ export default function StopAdvice({ advice, product, inRoutine, premium, onStop
         <FeatureIcon name={ICON[advice.kind] || 'alert-circle-outline'} size={16} color={tone} style={{ marginTop: 1 }} />
         <View style={{ flex: 1 }}>
           <Text style={[GTYPE.caption, { color: tone, ...GFW('800'), letterSpacing: 0.4 }]}>{t('CONSIDER STOPPING')} · {t(advice.title)}</Text>
-          <Text style={[GTYPE.caption, { color: colors.text, marginTop: 2, lineHeight: 18 }]}>{t(advice.text, advice.params)}</Text>
+          <Text style={[GTYPE.caption, { color: colors.text, marginTop: 2, lineHeight: 18 }]}>{tf(advice.text, advice.params)}</Text>
           {advice.kind === 'duplicate' || advice.kind === 'notNeeded' ? (
             <Text style={[GTYPE.caption, { color: colors.muted, marginTop: 2, lineHeight: 17 }]}>{t('It isn’t a bad product: it just doesn’t add much to your routine right now.')}</Text>
           ) : null}

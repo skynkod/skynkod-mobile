@@ -22,6 +22,7 @@ import { getIssue } from '../utils/skin-issues'
 import { TOPICAL_RX, OTHER_RX, WEEK, planDone, isTopicalRx, isRetinoidRx } from '../utils/treatments'
 import { LIGHT_COLORS } from '../utils/theme'
 import { LabLoader } from '../components/glossy'
+import { useT } from '../utils/LanguageContext'
 
 // Sign-up v8 (Lita's mockup v3, 2026-10-27): soft pink glass, real skin photos,
 // thin mauve line icons, one calm question per screen. The questions and their
@@ -246,6 +247,8 @@ const SAFETY = [
   { k: 'meds', t: 'A skin or hormonal treatment', i: 'pill', q: 'Which ones?', o: [...TOPICAL_RX, ...OTHER_RX].map(x => [x.id, x.label]),
     groups: [['On the skin', TOPICAL_RX.map(x => x.id)], ['By mouth or other', OTHER_RX.map(x => x.id)]] },
 ]
+// Day initials under a treatment: the day's name, translated, then its first letter.
+const DAY_NAME = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 0: 'Sunday' }
 // Rosacea or eczema: retinol only if her dermatologist agreed (rulebook M1–M2).
 const RETINOL_ASK = ['Rosacea', 'Eczema']
 const SKIN_WHY = { Oily: 'It shines all over your face.', Combination: 'Shiny in the center, normal on the cheeks.', Dry: 'It lacks oil and feels tight.', Normal: 'Balanced: neither oily nor dry.' }
@@ -369,7 +372,7 @@ const Float = ({ children, style, range = 8, duration = 3600 }) => {
 const Ob = React.createContext(null)
 const useOb = () => React.useContext(Ob)
 const useType = () => {
-  const { F } = useOb()
+  const { tr, F } = useOb()
   return {
     h1: { ...F.s, fontSize: 28, lineHeight: 33, letterSpacing: -0.6, color: C.ink },
     h2: { ...F.s, fontSize: 24, lineHeight: 29, letterSpacing: -0.4, color: C.ink },
@@ -384,22 +387,22 @@ const GradientFill = ({ r }) => (
   <Image source={IMG.btn} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', borderRadius: r }]} resizeMode="stretch" />
 )
 const Btn = ({ title = 'Continue', onPress, disabled, style }) => {
-  const { F } = useOb()
+  const { tr, F } = useOb()
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
       style={({ pressed }) => [styles.btn, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
       <GradientFill r={26} />
-      <Text style={[F.s, styles.btnText]}>{title}</Text>
+      <Text style={[F.s, styles.btnText]}>{tr(title)}</Text>
       <Ionicons name="arrow-forward" size={18} color="#fff" style={styles.btnArrow} />
     </Pressable>
   )
 }
 const Ghost = ({ title, onPress, icon }) => {
-  const { F } = useOb()
+  const { tr, F } = useOb()
   return (
     <Pressable onPress={onPress} hitSlop={8} style={styles.ghost}>
       {icon ? <Ionicons name={icon} size={16} color={C.mauve2} /> : null}
-      <Text style={[F.r, { color: C.mauve2, fontSize: 14 }]}>{title}</Text>
+      <Text style={[F.r, { color: C.mauve2, fontSize: 14 }]}>{tr(title)}</Text>
     </Pressable>
   )
 }
@@ -415,13 +418,13 @@ const CHAPTER_SCREENS = {
   safety: ['safety', 'last'],
 }
 const Bar = ({ z, noBack, skip, onPhoto }) => {
-  const { F, back, cur } = useOb()
+  const { tr, F, back, cur } = useOb()
   const i = z ? SI(z) : -1
   const list = CHAPTER_SCREENS[z] || []
   const fill = list.includes(cur?.id) ? (list.indexOf(cur.id) + 1) / list.length : 1
   return (
     <View style={styles.bar}>
-      {noBack ? null : <Pressable onPress={back} hitSlop={12} accessibilityLabel="Back"><Ionicons name="arrow-back" size={22} color={C.ink} /></Pressable>}
+      {noBack ? null : <Pressable onPress={back} hitSlop={12} accessibilityLabel={tr('Back')}><Ionicons name="arrow-back" size={22} color={C.ink} /></Pressable>}
       {i >= 0 ? (
         <>
           <View style={styles.segs}>{STEPS.map((_, k) => (
@@ -438,20 +441,21 @@ const Bar = ({ z, noBack, skip, onPhoto }) => {
         </View>
       )}
       {skip
-        ? <Pressable onPress={skip} hitSlop={12}><Text style={[F.r, { color: C.mauve2, fontSize: 13 }]}>Skip</Text></Pressable>
+        ? <Pressable onPress={skip} hitSlop={12}><Text style={[F.r, { color: C.mauve2, fontSize: 13 }]}>{tr('Skip')}</Text></Pressable>
         : (noBack ? null : <View style={{ width: 24 }} />)}
     </View>
   )
 }
 const Head = ({ z, q, h, step = true }) => {
   const t = useType()
+  const { tr } = useOb()
   return (
     <>
       <Bar z={z} />
       <Rise>
         {step ? <Text style={t.step}>{pad(SI(z) + 1)} / 07</Text> : null}
-        <Text style={t.h2}>{q}</Text>
-        {h ? <Text style={t.hint}>{h}</Text> : null}
+        <Text style={t.h2}>{tr(q)}</Text>
+        {h ? <Text style={t.hint}>{tr(h)}</Text> : null}
       </Rise>
     </>
   )
@@ -486,12 +490,12 @@ const Tick = ({ on }) => (
 )
 // What she picked in the step she just finished: one small, quiet glass line.
 const Summary = ({ label, items, d, empty = true }) => {
-  const { F } = useOb()
+  const { tr, F } = useOb()
   if (!items.length && !empty) return null
   return (
     <View style={styles.sum}>
       <Text style={[F.r, { fontSize: 12.5, lineHeight: 18, color: C.soft, textAlign: 'center' }]}>
-        <Text style={[F.s, { color: C.mauve }]}>{label}: </Text>{items.length ? items.join(' · ') : 'nothing to report, lovely!'}{d ? `. ${d}` : ''}
+        <Text style={[F.s, { color: C.mauve }]}>{tr(label)}: </Text>{items.length ? items.map(x => tr(x)).join(' · ') : tr('nothing to report, lovely!')}{d ? `. ${tr(d)}` : ''}
       </Text>
     </View>
   )
@@ -499,14 +503,14 @@ const Summary = ({ label, items, d, empty = true }) => {
 
 // Photo or icon cards, 2 columns. one: picks and moves on; else up to max.
 const PhotoPick = ({ z, q, h, opts, onDone, max = 0, one = false, initial = [] }) => {
-  const { F, W, say } = useOb()
+  const { tr, F, W, say } = useOb()
   const [sel, setSel] = useState(initial)
   const cardW = (W - 44 - 12) / 2
   const tap = (o) => {
     Haptics.selectionAsync().catch(() => {})
     if (one) { setSel([o]); setTimeout(() => onDone(o), 380); return }
     if (sel.includes(o)) return setSel(sel.filter(x => x !== o))
-    if (max && sel.length >= max) return say(`Up to ${max}, one step at a time.`, 'curious')
+    if (max && sel.length >= max) return say(tr('Up to {max}, one step at a time.', { max }), 'curious')
     setSel([...sel, o])
   }
   return (
@@ -526,16 +530,16 @@ const PhotoPick = ({ z, q, h, opts, onDone, max = 0, one = false, initial = [] }
                       <Image source={IMG.cardFade} style={{ position: 'absolute', left: 0, right: 0, bottom: -3, height: '62%', width: '100%' }} resizeMode="stretch" />
                     </View>
                     <View style={{ padding: 10, paddingTop: 0, marginTop: -30 }}>
-                      <Text style={[F.s, styles.pcT]}>{o.t}</Text>
-                      {o.s ? <Text style={[F.r, styles.pcS]}>{o.s}</Text> : null}
+                      <Text style={[F.s, styles.pcT]}>{tr(o.t)}</Text>
+                      {o.s ? <Text style={[F.r, styles.pcS]}>{tr(o.s)}</Text> : null}
                     </View>
                   </>
                 ) : (
                   <View style={{ alignItems: 'center', paddingVertical: 16, paddingHorizontal: 10, gap: 10 }}>
                     <View style={styles.gc}><LineIcon name={o.ic} size={24} /></View>
                     <View style={{ alignItems: 'center' }}>
-                      <Text style={[F.s, styles.pcT, { textAlign: 'center' }]}>{o.t}</Text>
-                      {o.s ? <Text style={[F.r, styles.pcS, { textAlign: 'center' }]}>{o.s}</Text> : null}
+                      <Text style={[F.s, styles.pcT, { textAlign: 'center' }]}>{tr(o.t)}</Text>
+                      {o.s ? <Text style={[F.r, styles.pcS, { textAlign: 'center' }]}>{tr(o.s)}</Text> : null}
                     </View>
                   </View>
                 )}
@@ -551,7 +555,7 @@ const PhotoPick = ({ z, q, h, opts, onDone, max = 0, one = false, initial = [] }
   )
 }
 const RowPick = ({ z, q, h, opts, onDone, extra, below }) => {
-  const { F } = useOb()
+  const { tr, F } = useOb()
   const [on, setOn] = useState(null)
   return (
     <Page>
@@ -561,8 +565,8 @@ const RowPick = ({ z, q, h, opts, onDone, extra, below }) => {
           <Rise key={o.t} i={i + 1}>
             <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setOn(i); setTimeout(() => onDone(o, i), 380) }} style={[styles.row, on === i && styles.rowOn]}>
               <View style={{ flex: 1 }}>
-                <Text style={[F.m, { fontSize: 15, color: C.ink }]}>{o.t}</Text>
-                {o.s ? <Text style={[F.r, { fontSize: 12, color: C.mute, marginTop: 2 }]}>{o.s}</Text> : null}
+                <Text style={[F.m, { fontSize: 15, color: C.ink }]}>{tr(o.t)}</Text>
+                {o.s ? <Text style={[F.r, { fontSize: 12, color: C.mute, marginTop: 2 }]}>{tr(o.s)}</Text> : null}
               </View>
               <View style={[styles.radio, on === i && { borderWidth: 6, borderColor: C.mauve2 }]} />
             </Pressable>
@@ -578,32 +582,32 @@ const RowPick = ({ z, q, h, opts, onDone, extra, below }) => {
 // "I'm under 18" (audit 2026-10-28): a small link under the ages, never where
 // Continue sits on the other screens, and a confirmation before anything happens.
 const UnderAge = ({ onConfirm }) => {
-  const { F } = useOb()
+  const { tr, F } = useOb()
   const [asking, setAsking] = useState(false)
   if (!asking) {
     return (
       <Pressable onPress={() => setAsking(true)} hitSlop={8} style={{ alignSelf: 'center', marginTop: 16 }}>
-        <Text style={[F.r, { color: C.mute, fontSize: 13, textDecorationLine: 'underline' }]}>I'm under 18</Text>
+        <Text style={[F.r, { color: C.mute, fontSize: 13, textDecorationLine: 'underline' }]}>{tr("I'm under 18")}</Text>
       </Pressable>
     )
   }
   return (
     <View style={[styles.tg, { marginTop: 16 }]}>
-      <Text style={[F.s, { fontSize: 15, color: C.ink }]}>Are you under 18?</Text>
-      <Text style={[F.r, { fontSize: 13, lineHeight: 18, color: C.mute, marginTop: 4 }]}>Skynkod is for adults. If you are under 18, your answers and your account will be deleted.</Text>
+      <Text style={[F.s, { fontSize: 15, color: C.ink }]}>{tr('Are you under 18?')}</Text>
+      <Text style={[F.r, { fontSize: 13, lineHeight: 18, color: C.mute, marginTop: 4 }]}>{tr('Skynkod is for adults. If you are under 18, your answers and your account will be deleted.')}</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         <Pressable onPress={() => setAsking(false)} style={[styles.chip, { flex: 1, alignItems: 'center', paddingVertical: 10 }]}>
-          <Text style={[F.m, { fontSize: 13, color: C.ink }]}>I made a mistake</Text>
+          <Text style={[F.m, { fontSize: 13, color: C.ink }]}>{tr('I made a mistake')}</Text>
         </Pressable>
         <Pressable onPress={onConfirm} style={[styles.chip, { flex: 1, alignItems: 'center', paddingVertical: 10, backgroundColor: C.mauve2, borderColor: C.mauve2 }]}>
-          <Text style={[F.m, { fontSize: 13, color: '#fff' }]}>Yes, I'm under 18</Text>
+          <Text style={[F.m, { fontSize: 13, color: '#fff' }]}>{tr("Yes, I'm under 18")}</Text>
         </Pressable>
       </View>
     </View>
   )
 }
 const YesNo = ({ z, q, h, onDone }) => {
-  const { F } = useOb()
+  const { tr, F } = useOb()
   return (
     <Page>
       <Head z={z} q={q} h={h} />
@@ -611,17 +615,17 @@ const YesNo = ({ z, q, h, onDone }) => {
         <Pop delay={150}><Float><Bubble name={STEPS[SI(z)].i} size={170} /></Float></Pop>
       </View>
       <Rise i={2} style={styles.yes2}>
-        <Pressable onPress={() => onDone(false)} style={styles.no}><Text style={[F.s, { fontSize: 15, color: C.ink }]}>No</Text></Pressable>
+        <Pressable onPress={() => onDone(false)} style={styles.no}><Text style={[F.s, { fontSize: 15, color: C.ink }]}>{tr('No')}</Text></Pressable>
         <Pressable onPress={() => onDone(true)} style={styles.yes}>
           <GradientFill r={18} />
-          <Text style={[F.s, { fontSize: 15, color: '#fff' }]}>Yes</Text>
+          <Text style={[F.s, { fontSize: 15, color: '#fff' }]}>{tr('Yes')}</Text>
         </Pressable>
       </Rise>
     </Page>
   )
 }
 const Statements = ({ z, q, h, items, reacts, initial, onDone }) => {
-  const { F, say } = useOb()
+  const { tr, F, say } = useOb()
   const [ans, setAns] = useState(initial || items.map(() => null))
   return (
     <Page>
@@ -629,12 +633,12 @@ const Statements = ({ z, q, h, items, reacts, initial, onDone }) => {
       <View style={{ gap: 10, marginTop: 18 }}>
         {items.map((t, i) => (
           <Rise key={t} i={i + 1} style={styles.yni}>
-            <Text style={[F.m, { fontSize: 14.5, lineHeight: 20, color: C.ink }]}>{t}</Text>
+            <Text style={[F.m, { fontSize: 14.5, lineHeight: 20, color: C.ink }]}>{tr(t)}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               {[false, true].map(v => (
                 <Pressable key={String(v)} onPress={() => { const next = [...ans]; next[i] = v; setAns(next); if (reacts?.[i]) say(reacts[i][v ? 0 : 1]) }}
                   style={[styles.ynb, ans[i] === v && { backgroundColor: C.mauve2, borderColor: C.mauve2 }]}>
-                  <Text style={[F.s, { fontSize: 13.5, color: ans[i] === v ? '#fff' : C.soft }]}>{v ? 'Yes' : 'No'}</Text>
+                  <Text style={[F.s, { fontSize: 13.5, color: ans[i] === v ? '#fff' : C.soft }]}>{tr(v ? 'Yes' : 'No')}</Text>
                 </Pressable>
               ))}
             </View>
@@ -665,14 +669,14 @@ const Hero = ({ source, height, fade }) => {
 
 // ---------- the screens ----------
 const Welcome = () => {
-  const { F, W, go, userId, onHaveAccount } = useOb()
+  const { tr, F, W, go, userId, onHaveAccount } = useOb()
   const t = useType()
   const orb = Math.min(340, W - 20)
   return (
     <Page>
       <Bar noBack />
-      <Rise><Text style={[t.h1, { fontSize: 32, lineHeight: 37 }]}>Let's get to know your skin</Text></Rise>
-      <Rise i={1}><Text style={t.p}>A few personal questions to understand your skin, your products and your lifestyle.</Text></Rise>
+      <Rise><Text style={[t.h1, { fontSize: 32, lineHeight: 37 }]}>{tr("Let's get to know your skin")}</Text></Rise>
+      <Rise i={1}><Text style={t.p}>{tr('A few personal questions to understand your skin, your products and your lifestyle.')}</Text></Rise>
       <Rise i={2} style={{ alignItems: 'center', marginTop: 4, marginHorizontal: -12 }}>
         <Float duration={4000}><Image source={IMG.orb} style={{ width: orb, height: orb }} resizeMode="contain" /></Float>
       </Rise>
@@ -680,7 +684,7 @@ const Welcome = () => {
         {[['document', 'Personal'], ['shield-check', 'Ingredient-checked'], ['heart', 'Made for you']].map(([i, label]) => (
           <View key={label} style={{ alignItems: 'center', gap: 8 }}>
             <View style={styles.gc}><LineIcon name={i} size={24} /></View>
-            <Text style={[F.s, { fontSize: 10, letterSpacing: 0.8, color: C.soft }]}>{label.toUpperCase()}</Text>
+            <Text style={[F.s, { fontSize: 10, letterSpacing: 0.8, color: C.soft }]}>{tr(label).toUpperCase()}</Text>
           </View>
         ))}
       </Rise>
@@ -692,7 +696,7 @@ const Welcome = () => {
 }
 
 const NameScreen = () => {
-  const { F, P, set, go } = useOb()
+  const { tr, F, P, set, go } = useOb()
   const t = useType()
   const [v, setV] = useState(P.name || '')
   const next = () => {
@@ -704,9 +708,9 @@ const NameScreen = () => {
   return (
     <Page>
       <Bar />
-      <Rise><Text style={t.h2}>What's your first name?</Text><Text style={t.hint}>So Koda can talk to you, and only you.</Text></Rise>
+      <Rise><Text style={t.h2}>{tr("What's your first name?")}</Text><Text style={t.hint}>{tr('So Koda can talk to you, and only you.')}</Text></Rise>
       <Rise i={1}>
-        <TextInput value={v} onChangeText={setV} placeholder="Your first name" placeholderTextColor={C.mute} autoFocus
+        <TextInput value={v} onChangeText={setV} placeholder={tr('Your first name')} placeholderTextColor={C.mute} autoFocus
           autoCapitalize="words" autoComplete="given-name" textContentType="givenName" returnKeyType="next" maxLength={24}
           onSubmitEditing={next} style={[F.r, styles.inp, !!v.trim() && { borderColor: C.mauve2 }]} />
       </Rise>
@@ -719,7 +723,7 @@ const NameScreen = () => {
 // The legal consents stay (terms required; sensitive skin data optional),
 // drawn like the rest of the journey: a pearl bubble and glass switches.
 const Consent = () => {
-  const { F, terms, setTerms, health, setHealth, go, say } = useOb()
+  const { tr, F, terms, setTerms, health, setHealth, go, say } = useOb()
   const t = useType()
   const [nudged, setNudged] = useState(false)
   const next = () => {
@@ -743,20 +747,20 @@ const Consent = () => {
       <Bar />
       <Pop style={{ alignSelf: 'center', marginTop: 4 }}><Bubble name="shield" size={120} /></Pop>
       <Rise style={{ alignItems: 'center', marginTop: 10 }}>
-        <Text style={[t.h2, { textAlign: 'center' }]}>Your data, your choice</Text>
-        <Text style={[t.hint, { textAlign: 'center' }]}>We never sell your personal data. You can change these choices anytime in Settings.</Text>
+        <Text style={[t.h2, { textAlign: 'center' }]}>{tr('Your data, your choice')}</Text>
+        <Text style={[t.hint, { textAlign: 'center' }]}>{tr('We never sell your personal data. You can change these choices anytime in Settings.')}</Text>
       </Rise>
       <Rise i={1} style={{ gap: 10, marginTop: 22 }}>
         <Switch on={terms} onPress={() => setTerms(!terms)} icon="document">
           <Text style={body}>
-            I accept the <Text style={[F.s, { color: C.mauve }]} onPress={() => WebBrowser.openBrowserAsync(TERMS_URL)}>Terms of use</Text> and the <Text style={[F.s, { color: C.mauve }]} onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)}>Privacy policy</Text>
+            {tr('I accept the ')}<Text style={[F.s, { color: C.mauve }]} onPress={() => WebBrowser.openBrowserAsync(TERMS_URL)}>{tr('Terms of use')}</Text>{tr(' and the ')}<Text style={[F.s, { color: C.mauve }]} onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)}>{tr('Privacy policy')}</Text>
           </Text>
-          <Text style={small}>Required</Text>
+          <Text style={small}>{tr('Required')}</Text>
         </Switch>
         <Switch on={health} onPress={() => setHealth(!health)} icon="shield-check">
-          <View style={styles.reco}><Text style={[F.s, { fontSize: 10.5, letterSpacing: 0.6, color: C.mauve }]}>RECOMMENDED</Text></View>
-          <Text style={body}>Let Skynkod keep my skin safe</Text>
-          <Text style={small}>I allow Skynkod to collect and save my sensitive health information (allergies, pregnancy, menopause, skin conditions, treatments like Roaccutane) in my private profile. It's only used to check which products are safe for me, and never sold or shared. Without it, Skynkod can't warn me about a product that could harm my skin.</Text>
+          <View style={styles.reco}><Text style={[F.s, { fontSize: 10.5, letterSpacing: 0.6, color: C.mauve }]}>{tr('RECOMMENDED')}</Text></View>
+          <Text style={body}>{tr('Let Skynkod keep my skin safe')}</Text>
+          <Text style={small}>{tr("I allow Skynkod to collect and save my sensitive health information (allergies, pregnancy, menopause, skin conditions, treatments like Roaccutane) in my private profile. It's only used to check which products are safe for me, and never sold or shared. Without it, Skynkod can't warn me about a product that could harm my skin.")}</Text>
         </Switch>
       </Rise>
       <Spacer />
@@ -766,7 +770,7 @@ const Consent = () => {
 }
 
 const Journey = () => {
-  const { F, W, H, insets, P, go } = useOb()
+  const { tr, F, W, H, insets, P, go } = useOb()
   const t = useType()
   // Like the mockup: big pearl bubbles zigzagging down a glowing ribbon, Koda halfway.
   const w = W - 44
@@ -783,8 +787,8 @@ const Journey = () => {
     <Page>
       <Bar />
       <Rise>
-        <Text style={[t.h1, { textAlign: 'center', fontSize: 30, lineHeight: 36 }]}>Your Skyn Journey</Text>
-        <Text style={[t.p, { textAlign: 'center', marginTop: 6 }]}>{P.name ? `${P.name}, 7` : '7'} steps to create your personalized routine.</Text>
+        <Text style={[t.h1, { textAlign: 'center', fontSize: 30, lineHeight: 36 }]}>{tr('Your Skyn Journey')}</Text>
+        <Text style={[t.p, { textAlign: 'center', marginTop: 6 }]}>{P.name ? tr('{name}, 7 steps to create your personalized routine.', { name: P.name }) : tr('7 steps to create your personalized routine.')}</Text>
       </Rise>
       <View style={{ width: w, height, marginTop: 16 }}>
         <Svg style={StyleSheet.absoluteFill} width={w} height={height}>
@@ -797,8 +801,8 @@ const Journey = () => {
             <View style={i === 0 ? styles.cur : null}><Bubble name={s.i} size={b} /></View>
             <View>
               {i < 7 ? <Text style={[F.s, { fontSize: 11, color: C.soft }]}>{pad(i + 1)}</Text> : null}
-              <Text style={[F.s, { fontSize: 16, lineHeight: 20, color: C.ink }]}>{s.t}</Text>
-              <Text style={[F.r, { fontSize: 12, color: C.soft }]}>{s.s}</Text>
+              <Text style={[F.s, { fontSize: 16, lineHeight: 20, color: C.ink }]}>{tr(s.t)}</Text>
+              <Text style={[F.r, { fontSize: 12, color: C.soft }]}>{tr(s.s)}</Text>
             </View>
           </Rise>
         ))}
@@ -816,7 +820,7 @@ const Journey = () => {
 // The first chapter's intro, with the big photo and the thin circle; the text
 // sits right under the photo, like the mockup.
 const Intro = () => {
-  const { F, W, H, insets, go } = useOb()
+  const { tr, F, W, H, insets, go } = useOb()
   const t = useType()
   const st = STEPS[0]
   const h = 0.56 * H
@@ -827,10 +831,10 @@ const Intro = () => {
       <Page>
         <Bar onPhoto />
         <View style={{ height: Math.max(0, h * 0.96 - insets.top - 58) }} />
-        <Rise><Text style={t.step}>01 / 07</Text><Text style={[t.h1, { fontSize: 32, lineHeight: 38 }]}>{st.t}</Text><Text style={t.p}>{st.d}</Text></Rise>
+        <Rise><Text style={t.step}>01 / 07</Text><Text style={[t.h1, { fontSize: 32, lineHeight: 38 }]}>{tr(st.t)}</Text><Text style={t.p}>{tr(st.d)}</Text></Rise>
         <Rise i={1} style={styles.info}>
           <Image source={IMG.sun} style={{ width: 30, height: 30 }} resizeMode="contain" />
-          <Text style={[F.r, { flex: 1, fontSize: 12.5, lineHeight: 18, color: C.soft }]}>This helps us understand your unique skin and create a routine that actually fits you.</Text>
+          <Text style={[F.r, { flex: 1, fontSize: 12.5, lineHeight: 18, color: C.soft }]}>{tr('This helps us understand your unique skin and create a routine that actually fits you.')}</Text>
         </Rise>
         <Spacer />
         <Btn title="Start" onPress={() => go('goals')} />
@@ -851,7 +855,7 @@ const Sparkles = ({ points, width, height }) => (
 // Between two steps: "Great!", Koda, a ribbon of light around the next
 // step's bubble, sparkles, and a small line with what she picked.
 const Between = ({ from, next, onGo, summary }) => {
-  const { W, nm } = useOb()
+  const { tr, W, nm } = useOb()
   const t = useType()
   const st = STEPS[SI(next)]
   const words = ['Great', 'Lovely', 'Nice work', 'Perfect', 'Beautiful', 'Almost there']
@@ -865,8 +869,8 @@ const Between = ({ from, next, onGo, summary }) => {
     <Page>
       <Bar />
       <Rise style={{ alignItems: 'center' }}>
-        <Text style={[t.h1, { textAlign: 'center' }]}>{words[SI(from) % words.length]}{nm}</Text>
-        <Text style={[t.p, { textAlign: 'center', marginTop: 6 }]}>Now let's look at {NEXT_LOOK[next]}.</Text>
+        <Text style={[t.h1, { textAlign: 'center' }]}>{tr(words[SI(from) % words.length])}{nm}</Text>
+        <Text style={[t.p, { textAlign: 'center', marginTop: 6 }]}>{tr(`Now let's look at ${NEXT_LOOK[next]}.`)}</Text>
       </Rise>
       <View style={{ height: sh, width: sw }}>
         <Svg style={StyleSheet.absoluteFill} width={sw} height={sh}>
@@ -882,8 +886,8 @@ const Between = ({ from, next, onGo, summary }) => {
       </View>
       <Rise i={3} style={{ alignItems: 'center', marginTop: 4 }}>
         <Text style={t.step}>{pad(SI(next) + 1)} / 07</Text>
-        <Text style={[t.h1, { fontSize: 28 }]}>{st.t}</Text>
-        <Text style={[t.p, { marginTop: 4, textAlign: 'center' }]}>{st.s}.</Text>
+        <Text style={[t.h1, { fontSize: 28 }]}>{tr(st.t)}</Text>
+        <Text style={[t.p, { marginTop: 4, textAlign: 'center' }]}>{tr(st.s)}.</Text>
       </Rise>
       {summary ? <Rise i={4} style={{ marginTop: 10 }}>{summary}</Rise> : null}
       <Spacer />
@@ -894,7 +898,7 @@ const Between = ({ from, next, onGo, summary }) => {
 
 // Tap the zones on the face photo: pores (skin chapter) or breakouts (after "Breakouts").
 const FaceZones = ({ z, q, h, zones, initial, optional, onDone }) => {
-  const { F, W } = useOb()
+  const { tr, F, W } = useOb()
   const [on, setOn] = useState(initial)
   const fw = W - 44
   const fh = fw * 1374 / 1145
@@ -914,7 +918,7 @@ const FaceZones = ({ z, q, h, zones, initial, optional, onDone }) => {
         </Svg>
         {/* Tap the face itself: each zone is a touch area; a picked zone glows and shows its name. */}
         {zones.flatMap(zone => zone.e.map(([cx, cy, rx, ry], i) => (
-          <Pressable key={zone.v + i} onPress={() => tap(zone)} accessibilityLabel={zone.t} accessibilityState={{ selected: on.includes(zone) }}
+          <Pressable key={zone.v + i} onPress={() => tap(zone)} accessibilityLabel={tr(zone.t)} accessibilityState={{ selected: on.includes(zone) }}
             style={{ position: 'absolute', left: (cx - rx) / 1145 * fw, top: (cy - ry) / 1374 * fh, width: 2 * rx / 1145 * fw, height: 2 * ry / 1374 * fh, borderRadius: 999 }} />
         )))}
         {/* A picked zone: a measuring point on the skin, a fine line, then its name beside it. */}
@@ -927,7 +931,7 @@ const FaceZones = ({ z, q, h, zones, initial, optional, onDone }) => {
               <View pointerEvents="none" style={[styles.zdot, { left: px - 7, top: py - 7 }]} />
               <View pointerEvents="none" style={[styles.zline, left ? { left: px - 19, width: 10 } : { left: px + 9 }, { top: py - 0.75 }]} />
               <View pointerEvents="none" style={[styles.zp, { transform: [{ translateY: -16 }], top: py, backgroundColor: C.mauve2, borderColor: C.mauve2 }, left ? { right: fw - px + 19, minWidth: 0 } : { left: px + 25 }]}>
-                <Text style={[F.s, { fontSize: 12.5, color: '#fff' }]}>{zone.t}</Text>
+                <Text style={[F.s, { fontSize: 12.5, color: '#fff' }]}>{tr(zone.t)}</Text>
               </View>
             </React.Fragment>
           )
@@ -940,7 +944,7 @@ const FaceZones = ({ z, q, h, zones, initial, optional, onDone }) => {
 }
 
 const Tone = () => {
-  const { P, set, go, say } = useOb()
+  const { tr, P, set, go, say } = useOb()
   const [on, setOn] = useState(P.tone ?? null)
   const pick = i => {
     setOn(i)
@@ -954,7 +958,7 @@ const Tone = () => {
       <View style={styles.sw}>
         {TONES.map((c, i) => (
           <Rise key={c} i={i + 1} style={{ width: '33.3%', alignItems: 'center', marginBottom: 18 }}>
-            <Pressable onPress={() => pick(i)} style={[styles.swatch, { backgroundColor: c }, on === i && styles.swatchOn]} accessibilityLabel={`Skin tone ${i + 1}`} />
+            <Pressable onPress={() => pick(i)} style={[styles.swatch, { backgroundColor: c }, on === i && styles.swatchOn]} accessibilityLabel={tr('Skin tone {n}', { n: i + 1 })} />
           </Rise>
         ))}
       </View>
@@ -967,7 +971,7 @@ const Tone = () => {
 
 // Lifestyle as glass cards with an icon, like the mockup: tap the ones that fit.
 const LifeCards = () => {
-  const { F, W, P, set, go, say } = useOb()
+  const { tr, F, W, P, set, go, say } = useOb()
   const [on, setOn] = useState(P.lifeYes ? LIFE_CARDS.filter((c, i) => c.none ? !P.lifeYes.some(Boolean) : P.lifeYes[i]) : [])
   const cw = (W - 44 - 12) / 2
   const tap = c => {
@@ -988,8 +992,8 @@ const LifeCards = () => {
               <Pressable onPress={() => tap(c)} style={[styles.lifeCard, { width: cw }, sel && styles.pcOn]}>
                 <View style={[styles.gc, { width: 38, height: 38 }]}><LineIcon name={c.ic} size={20} /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[F.s, { fontSize: 14, color: C.ink }]}>{c.t}</Text>
-                  <Text style={[F.r, { fontSize: 11.5, lineHeight: 15, color: C.soft }]}>{c.s}</Text>
+                  <Text style={[F.s, { fontSize: 14, color: C.ink }]}>{tr(c.t)}</Text>
+                  <Text style={[F.r, { fontSize: 11.5, lineHeight: 15, color: C.soft }]}>{tr(c.s)}</Text>
                 </View>
                 <Tick on={sel} />
               </Pressable>
@@ -1028,7 +1032,7 @@ const spottedZones = P => {
   return [['face', face], ['eyes', area(P.eyes)], ['lips', area(P.lips)], ['neck', area(P.neck)]].filter(([, list]) => list.length >= 2)
 }
 const Spotted = () => {
-  const { F, W, P, set, go, mode } = useOb()
+  const { tr, F, W, P, set, go, mode } = useOb()
   const zones = spottedZones(P)
   const [rank, setRank] = useState(() => ({
     face: [P.priority, P.secondary].filter(c => c && concernsOf(P.face).some(x => x.c === c)),
@@ -1061,7 +1065,7 @@ const Spotted = () => {
       <Head z="neck" q="What matters most to you right now?" h="Up to 2 in each area. We take care of everything you picked: these lead your routine." />
       {zones.map(([z, list]) => (
         <View key={z}>
-          <Text style={[F.s, styles.zoneTitle]}>{ZONE_TITLES[z].toUpperCase()}</Text>
+          <Text style={[F.s, styles.zoneTitle]}>{tr(ZONE_TITLES[z]).toUpperCase()}</Text>
           <View style={[styles.grid, { marginTop: 8 }]}>
             {list.map((x, i) => {
               const n = rank[z].indexOf(x.key)
@@ -1073,7 +1077,7 @@ const Spotted = () => {
                       <Image source={IMG.cardFade} style={{ position: 'absolute', left: 0, right: 0, bottom: -3, height: '62%', width: '100%' }} resizeMode="stretch" />
                     </View>
                     <View style={{ padding: 10, paddingTop: 0, marginTop: -22 }}>
-                      <Text style={[F.s, styles.pcT]}>{x.t}</Text>
+                      <Text style={[F.s, styles.pcT]}>{tr(x.t)}</Text>
                     </View>
                     {n >= 0 ? <View style={styles.rankBadge}><Text style={[F.b, { color: '#fff', fontSize: 13 }]}>{n + 1}</Text></View> : <Tick on={false} />}
                   </Pressable>
@@ -1090,7 +1094,7 @@ const Spotted = () => {
 }
 
 const Sleep = () => {
-  const { F, P, set, go, say } = useOb()
+  const { tr, F, P, set, go, say } = useOb()
   const [h, setH] = useState(P.sleep ?? 7)
   const pick = v => {
     setH(v)
@@ -1115,7 +1119,7 @@ const Sleep = () => {
 }
 
 const Safety = () => {
-  const { F, P, set, go, say, health, setHealth, mode } = useOb()
+  const { tr, F, P, set, go, say, health, setHealth, mode } = useOb()
   const t = useType()
   const items = SAFETY.filter(x => x.k !== 'preg' || P.sex !== 'man')
   const [open, setOpen] = useState({ preg: !!P.preg?.length, avoid: !!P.avoid?.length, conditions: !!P.conditions?.length, meds: !!P.meds?.length })
@@ -1164,7 +1168,7 @@ const Safety = () => {
         <Rise i={1} style={[styles.tg, { marginTop: 18 }]}>
           <Pressable onPress={() => setHealth(true)} style={styles.tgHd} accessibilityRole="switch" accessibilityState={{ checked: false }}>
             <View style={[styles.gc, { width: 40, height: 40 }]}><LineIcon name="shield" size={20} /></View>
-            <Text style={[F.m, { flex: 1, fontSize: 14, lineHeight: 19, color: C.ink }]}>To ask about pregnancy, allergies, skin conditions and treatments, we need your OK to use this sensitive information.</Text>
+            <Text style={[F.m, { flex: 1, fontSize: 14, lineHeight: 19, color: C.ink }]}>{tr('To ask about pregnancy, allergies, skin conditions and treatments, we need your OK to use this sensitive information.')}</Text>
             <View style={styles.toggle}><View style={styles.knob} /></View>
           </Pressable>
         </Rise>
@@ -1175,21 +1179,21 @@ const Safety = () => {
               <Pressable onPress={() => { const on = !open[x.k]; setOpen({ ...open, [x.k]: on }); if (on) say('Thank you. Tell us which one, we\'ll be very careful.', 'calm') }}
                 style={styles.tgHd} accessibilityRole="switch" accessibilityState={{ checked: !!open[x.k] }}>
                 <View style={[styles.gc, { width: 40, height: 40 }]}><LineIcon name={x.i} size={21} /></View>
-                <Text style={[F.m, { flex: 1, fontSize: 14.5, color: C.ink }]}>{x.t}</Text>
+                <Text style={[F.m, { flex: 1, fontSize: 14.5, color: C.ink }]}>{tr(x.t)}</Text>
                 <View style={[styles.toggle, open[x.k] && { backgroundColor: C.mauve2 }]}><View style={[styles.knob, open[x.k] && { left: 21 }]} /></View>
               </Pressable>
               {open[x.k] ? (
                 <View style={{ marginTop: 12 }}>
-                  <Text style={t.hint}>{x.q}</Text>
+                  <Text style={t.hint}>{tr(x.q)}</Text>
                   {(x.groups || [[null, x.o.map(([v]) => v)]]).map(([title, ids]) => (
                     <View key={title || 'all'}>
-                      {title ? <Text style={[F.m, styles.rxGroup]}>{title}</Text> : null}
+                      {title ? <Text style={[F.m, styles.rxGroup]}>{tr(title)}</Text> : null}
                       <View style={styles.chipsel}>
                         {x.o.filter(([v]) => ids.includes(v)).map(([v, label]) => {
                           const on = picked[x.k].includes(v)
                           return (
                             <Pressable key={v} onPress={() => toggle(x.k, v, x.one)} style={[styles.chip, on && { backgroundColor: C.mauve2, borderColor: C.mauve2 }]}>
-                              <Text style={[F.m, { fontSize: 12.5, color: on ? '#fff' : C.ink }]}>{label}</Text>
+                              <Text style={[F.m, { fontSize: 12.5, color: on ? '#fff' : C.ink }]}>{tr(label)}</Text>
                             </Pressable>
                           )
                         })}
@@ -1199,7 +1203,7 @@ const Safety = () => {
                   {x.k === 'conditions' && picked.conditions.some(c => RETINOL_ASK.includes(c)) ? (
                     <Pressable onPress={() => setRetinolOk(!retinolOk)} style={[styles.rxOk]} accessibilityRole="checkbox" accessibilityState={{ checked: retinolOk }}>
                       <View style={[styles.rxBox, retinolOk && { backgroundColor: C.mauve2, borderColor: C.mauve2 }]}>{retinolOk ? <Ionicons name="checkmark" size={12} color="#fff" /> : null}</View>
-                      <Text style={[F.r, { flex: 1, fontSize: 12.5, lineHeight: 17, color: C.ink }]}>My dermatologist said retinol is OK for my skin</Text>
+                      <Text style={[F.r, { flex: 1, fontSize: 12.5, lineHeight: 17, color: C.ink }]}>{tr('My dermatologist said retinol is OK for my skin')}</Text>
                     </Pressable>
                   ) : null}
                   {x.k === 'meds' ? picked.meds.filter(isTopicalRx).map(id => {
@@ -1207,17 +1211,17 @@ const Safety = () => {
                     const missing = rxErr && (!planDone(p) || (id === 'rx_other' && !medsOther.trim()))
                     const chip = (key, on, label, onPress) => (
                       <Pressable key={key} onPress={onPress} style={[styles.chip, styles.rxChip, on && { backgroundColor: C.mauve2, borderColor: C.mauve2 }]}>
-                        <Text style={[F.m, { fontSize: 12, color: on ? '#fff' : C.ink }]}>{label}</Text>
+                        <Text style={[F.m, { fontSize: 12, color: on ? '#fff' : C.ink }]}>{tr(label)}</Text>
                       </Pressable>
                     )
                     return (
                       <View key={id} style={[styles.rxCard, missing && { borderColor: K.danger }]}>
-                        <Text style={[F.s, { fontSize: 13, color: C.ink }]}>{x.o.find(o => o[0] === id)?.[1]}</Text>
+                        <Text style={[F.s, { fontSize: 13, color: C.ink }]}>{tr(x.o.find(o => o[0] === id)?.[1])}</Text>
                         {id === 'rx_other' ? (
-                          <TextInput value={medsOther} onChangeText={v => { setMedsOther(v); setRxErr(false) }} placeholder="Its name (e.g. a cortisone cream)" placeholderTextColor={C.mute}
+                          <TextInput value={medsOther} onChangeText={v => { setMedsOther(v); setRxErr(false) }} placeholder={tr('Its name (e.g. a cortisone cream)')} placeholderTextColor={C.mute}
                             style={[F.r, styles.other, { marginTop: 8 }]} />
                         ) : null}
-                        <Text style={[t.hint, { marginTop: 8 }]}>When do you use it?</Text>
+                        <Text style={[t.hint, { marginTop: 8 }]}>{tr('When do you use it?')}</Text>
                         <View style={styles.chipsel}>
                           {[['morning', 'Morning'], ['evening', 'Evening'], ['both', 'Morning and evening']].map(([v, label]) => chip(v, p.when === v, label, () => setPlan(id, { when: v })))}
                         </View>
@@ -1229,7 +1233,7 @@ const Safety = () => {
                           <View style={[styles.chipsel, { marginTop: 6 }]}>
                             {WEEK.map(([d, letter]) => {
                               const on = (p.days || []).includes(d)
-                              return chip(d, on, letter, () => setPlan(id, { days: on ? p.days.filter(x => x !== d) : [...(p.days || []), d] }))
+                              return chip(d, on, tr(DAY_NAME[d]).charAt(0) || letter, () => setPlan(id, { days: on ? p.days.filter(x => x !== d) : [...(p.days || []), d] }))
                             })}
                           </View>
                         ) : null}
@@ -1237,10 +1241,10 @@ const Safety = () => {
                     )
                   }) : null}
                   {x.k === 'meds' && picked.preg.length && open.preg && picked.meds.some(isRetinoidRx) ? (
-                    <Text style={[F.m, { fontSize: 12.5, lineHeight: 17, color: K.danger, marginTop: 10 }]}>Retinoid treatments aren't recommended during pregnancy or breastfeeding: talk to your doctor as soon as you can.</Text>
+                    <Text style={[F.m, { fontSize: 12.5, lineHeight: 17, color: K.danger, marginTop: 10 }]}>{tr("Retinoid treatments aren't recommended during pregnancy or breastfeeding: talk to your doctor as soon as you can.")}</Text>
                   ) : null}
                   {x.k === 'avoid' && picked.avoid.includes('Other') ? (
-                    <TextInput value={other} onChangeText={v => { setOther(v); setOtherErr(false) }} placeholder="Which ingredient? (e.g. niacinamide)" placeholderTextColor={C.mute} autoFocus
+                    <TextInput value={other} onChangeText={v => { setOther(v); setOtherErr(false) }} placeholder={tr('Which ingredient? (e.g. niacinamide)')} placeholderTextColor={C.mute} autoFocus
                       style={[F.r, styles.other, otherErr && { borderColor: K.danger }]} />
                   ) : null}
                 </View>
@@ -1252,7 +1256,7 @@ const Safety = () => {
       <Rise i={6} style={[styles.tg, { marginTop: 10 }]}>
         <Pressable onPress={() => setPrefsOn(!prefsOn)} style={styles.tgHd} accessibilityRole="switch" accessibilityState={{ checked: prefsOn }}>
           <View style={[styles.gc, { width: 40, height: 40 }]}><LineIcon name="leaf" size={21} /></View>
-          <Text style={[F.m, { flex: 1, fontSize: 14.5, color: C.ink }]}>Product preferences</Text>
+          <Text style={[F.m, { flex: 1, fontSize: 14.5, color: C.ink }]}>{tr('Product preferences')}</Text>
           <View style={[styles.toggle, prefsOn && { backgroundColor: C.mauve2 }]}><View style={[styles.knob, prefsOn && { left: 21 }]} /></View>
         </Pressable>
         {prefsOn ? (
@@ -1261,7 +1265,7 @@ const Safety = () => {
               const on = prefs.includes(v)
               return (
                 <Pressable key={v} onPress={() => setPrefs(on ? prefs.filter(x => x !== v) : [...prefs, v])} style={[styles.chip, on && { backgroundColor: C.mauve2, borderColor: C.mauve2 }]}>
-                  <Text style={[F.m, { fontSize: 12.5, color: on ? '#fff' : C.ink }]}>{label}</Text>
+                  <Text style={[F.m, { fontSize: 12.5, color: on ? '#fff' : C.ink }]}>{tr(label)}</Text>
                 </Pressable>
               )
             })}
@@ -1275,7 +1279,7 @@ const Safety = () => {
 }
 
 const Last = () => {
-  const { F, H, nm, go } = useOb()
+  const { tr, F, H, nm, go } = useOb()
   const t = useType()
   const [unlocked, setUnlocked] = useState(false)
   const spin = useRef(new Animated.Value(0)).current
@@ -1296,12 +1300,12 @@ const Last = () => {
       <Page>
         <Bar onPhoto />
         <View style={{ height: h * 0.42 }} />
-        <Rise><Text style={t.step}>07 / 07</Text><Text style={t.h1}>Your Profile</Text><Text style={t.p}>We're almost there{nm}! We'll now create your personalized Skyn Profile based on your answers.</Text></Rise>
+        <Rise><Text style={t.step}>07 / 07</Text><Text style={t.h1}>{tr('Your Profile')}</Text><Text style={t.p}>{tr("We're almost there{nm}! We'll now create your personalized Skyn Profile based on your answers.", { nm })}</Text></Rise>
         <Rise i={1} style={styles.cl}>
           {STEPS.map(s => (
             <View key={s.z} style={styles.it}>
               <LineIcon name={s.i} size={17} />
-              <Text style={[F.r, { flex: 1, fontSize: 13.5, color: C.ink }]}>{s.t}</Text>
+              <Text style={[F.r, { flex: 1, fontSize: 13.5, color: C.ink }]}>{tr(s.t)}</Text>
               <Ionicons name="checkmark" size={16} color={C.mauve2} />
             </View>
           ))}
@@ -1309,7 +1313,7 @@ const Last = () => {
             <Animated.View style={{ transform: [{ scale: spin.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }, { rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-12deg'] }) }] }}>
               <LineIcon name={unlocked ? 'unlock' : 'lock'} size={20} color={unlocked ? C.mauve : C.mauve2} />
             </Animated.View>
-            <Text style={[unlocked ? F.s : F.r, { flex: 1, fontSize: 13.5, color: unlocked ? C.mauve : C.ink }]}>Your Profile</Text>
+            <Text style={[unlocked ? F.s : F.r, { flex: 1, fontSize: 13.5, color: unlocked ? C.mauve : C.ink }]}>{tr('Your Profile')}</Text>
             {unlocked ? <Ionicons name="checkmark" size={16} color={C.mauve2} /> : <View style={styles.oc} />}
           </View>
         </Rise>
@@ -1329,7 +1333,7 @@ const PENDING_KEY = 'skynkod_pending_signup'
 const CONFIRM_MSG = 'Check your inbox to confirm your email, then sign in here.'
 
 const Account = () => {
-  const { F, nm, go, onSignedIn, onHaveAccount, P, answersOf, health, terms, pending } = useOb()
+  const { tr, F, nm, go, onSignedIn, onHaveAccount, P, answersOf, health, terms, pending } = useOb()
   const t = useType()
   const [mine, setMine] = useState(!!pending) // she already has an account
   const [email, setEmail] = useState(pending?.email || '')
@@ -1398,31 +1402,31 @@ const Account = () => {
         {/* The last step, in the glossy universe (Lita's choice, 2026-11-09): the welcome
             orb, glass fields with icons, the button right under them, then Apple / Google. */}
         <Rise style={{ alignItems: 'center' }}>
-          <View style={styles.lastStep}><Text style={[F.s, styles.lastStepText]}>{mine ? 'WELCOME BACK' : 'LAST STEP'}</Text></View>
+          <View style={styles.lastStep}><Text style={[F.s, styles.lastStepText]}>{tr(mine ? 'WELCOME BACK' : 'LAST STEP')}</Text></View>
           <Image source={IMG.orb} style={{ width: 150, height: 150, marginTop: 2 }} resizeMode="contain" />
         </Rise>
         <Rise i={1}>
-          <Text style={[t.h1, { textAlign: 'center' }]}>{mine ? 'Welcome back' : P.name ? `${P.name}, your routine is ready` : 'Your routine is ready'}</Text>
-          <Text style={[t.p, { textAlign: 'center' }]}>{mine ? 'Sign in: your new answers go to your account.' : 'Save your Skyn Profile to see it and keep it on any phone.'}</Text>
+          <Text style={[t.h1, { textAlign: 'center' }]}>{mine ? tr('Welcome back') : P.name ? tr('{name}, your routine is ready', { name: P.name }) : tr('Your routine is ready')}</Text>
+          <Text style={[t.p, { textAlign: 'center' }]}>{tr(mine ? 'Sign in: your new answers go to your account.' : 'Save your Skyn Profile to see it and keep it on any phone.')}</Text>
         </Rise>
         <Rise i={2} style={{ marginTop: 14 }}>
           <View style={styles.field}>
             <Ionicons name="mail-outline" size={18} color={C.mauve} />
-            <TextInput value={email} onChangeText={v => { setEmail(v); setError(null) }} placeholder="Email" placeholderTextColor={C.mute}
+            <TextInput value={email} onChangeText={v => { setEmail(v); setError(null) }} placeholder={tr('Email')} placeholderTextColor={C.mute}
               keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" style={[F.r, styles.fieldInput]} />
           </View>
           <View style={styles.field}>
             <Ionicons name="lock-closed-outline" size={18} color={C.mauve} />
-            <TextInput value={password} onChangeText={v => { setPassword(v); setError(null) }} placeholder={mine ? 'Your password' : 'Password (8+ characters)'} placeholderTextColor={C.mute}
+            <TextInput value={password} onChangeText={v => { setPassword(v); setError(null) }} placeholder={tr(mine ? 'Your password' : 'Password (8+ characters)')} placeholderTextColor={C.mute}
               secureTextEntry={!showPassword} autoComplete={mine ? 'current-password' : 'new-password'} textContentType={mine ? 'password' : 'newPassword'} onSubmitEditing={submit} returnKeyType="go" style={[F.r, styles.fieldInput]} />
-            <Pressable onPress={() => setShowPassword(v => !v)} hitSlop={10} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+            <Pressable onPress={() => setShowPassword(v => !v)} hitSlop={10} accessibilityLabel={tr(showPassword ? 'Hide password' : 'Show password')}>
               <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={C.mute} />
             </Pressable>
           </View>
-          {error ? <Text style={[F.m, { fontSize: 12.5, lineHeight: 17, color: unconfirmed ? C.ink : K.danger, marginTop: 8 }]}>{error}</Text> : null}
+          {error ? <Text style={[F.m, { fontSize: 12.5, lineHeight: 17, color: unconfirmed ? C.ink : K.danger, marginTop: 8 }]}>{tr(error)}</Text> : null}
           {unconfirmed ? (
             <Text onPress={resent ? undefined : resend} style={[F.m, { fontSize: 13, color: resent ? C.mute : C.mauve2, marginTop: 8, textDecorationLine: resent ? 'none' : 'underline' }]}>
-              {resent ? 'Email sent again.' : 'Send the email again'}
+              {tr(resent ? 'Email sent again.' : 'Send the email again')}
             </Text>
           ) : null}
           {/* Never a dead end while waiting for the email (audit 2026-11-30): a forgotten
@@ -1430,17 +1434,17 @@ const Account = () => {
           {mine ? (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
               {onHaveAccount ? (
-                <Text onPress={() => onHaveAccount()} accessibilityRole="button" style={[F.m, { fontSize: 13, color: C.mauve2 }]}>Forgot your password?</Text>
+                <Text onPress={() => onHaveAccount()} accessibilityRole="button" style={[F.m, { fontSize: 13, color: C.mauve2 }]}>{tr('Forgot your password?')}</Text>
               ) : <View />}
               {pending ? (
-                <Text onPress={async () => { await AsyncStorage.removeItem(PENDING_KEY).catch(() => {}); go('welcome', {}, { push: false }) }} accessibilityRole="button" style={[F.m, { fontSize: 13, color: C.mute }]}>Start over</Text>
+                <Text onPress={async () => { await AsyncStorage.removeItem(PENDING_KEY).catch(() => {}); go('welcome', {}, { push: false }) }} accessibilityRole="button" style={[F.m, { fontSize: 13, color: C.mute }]}>{tr('Start over')}</Text>
               ) : null}
             </View>
           ) : null}
         </Rise>
         <Btn title={busy ? '…' : mine ? 'Sign in and see my results' : 'Save my profile'} onPress={submit} disabled={busy} style={{ marginTop: 14 }} />
         {social.apple || social.google ? (
-          <View style={styles.or}><View style={styles.orLine} /><Text style={[F.r, { fontSize: 12, color: C.mute }]}>or</Text><View style={styles.orLine} /></View>
+          <View style={styles.or}><View style={styles.orLine} /><Text style={[F.r, { fontSize: 12, color: C.mute }]}>{tr('or')}</Text><View style={styles.orLine} /></View>
         ) : null}
         {social.apple ? (
           <AppleAuthentication.AppleAuthenticationButton
@@ -1451,12 +1455,12 @@ const Account = () => {
         {social.google ? (
           <Pressable onPress={viaSocial('google')} disabled={busy} accessibilityRole="button" style={[styles.googleBtn, social.apple && { marginTop: 10 }]}>
             <Ionicons name="logo-google" size={17} color={C.ink} />
-            <Text style={[F.s, { fontSize: 14.5, color: C.ink }]}>Continue with Google</Text>
+            <Text style={[F.s, { fontSize: 14.5, color: C.ink }]}>{tr('Continue with Google')}</Text>
           </Pressable>
         ) : null}
         <Spacer />
         <Text style={[F.r, styles.trust]}>
-          <Ionicons name="shield-checkmark-outline" size={12} color={C.soft} /> We never sell your data · <Text style={{ textDecorationLine: 'underline' }} onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)}>Privacy</Text>
+          <Ionicons name="shield-checkmark-outline" size={12} color={C.soft} /> {tr('We never sell your data')} · <Text style={{ textDecorationLine: 'underline' }} onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)}>{tr('Privacy')}</Text>
         </Text>
         <Ghost title={mine ? 'New here? Create an account' : 'I already have an account'} onPress={() => { setMine(!mine); setError(null); setPassword('') }} />
       </Page>
@@ -1465,7 +1469,7 @@ const Account = () => {
 }
 
 const Build = () => {
-  const { F, go, userId, mode } = useOb()
+  const { tr, F, go, userId, mode } = useOb()
   const t = useType()
   const [pc, setPc] = useState(0)
   useEffect(() => {
@@ -1491,9 +1495,9 @@ const Build = () => {
           </Svg>
           <Text style={[F.s, { fontSize: 30, color: C.mauve, fontVariant: ['tabular-nums'] }]}>{pc}%</Text>
         </View>
-        <Text style={t.h2}>Preparing everything</Text>
+        <Text style={t.h2}>{tr('Preparing everything')}</Text>
         <View style={{ marginTop: 18 }}>
-          <LabLoader label={msgs[Math.min(3, Math.floor(pc / 26))]} color={C.mauve} textColor={C.soft} width={150} />
+          <LabLoader label={tr(msgs[Math.min(3, Math.floor(pc / 26))])} color={C.mauve} textColor={C.soft} width={150} />
         </View>
       </View>
     </Page>
@@ -1501,17 +1505,17 @@ const Build = () => {
 }
 
 const Final = () => {
-  const { F, W, P, nm, answersOf, health, go } = useOb()
+  const { tr, F, W, P, nm, answersOf, health, go } = useOb()
   const t = useType()
   const a = answersOf()
   const type = computeSkinType(a)
-  const issues = [...P.face, ...P.eyes, ...P.lips, ...P.neck].map(o => o.t)
+  const issues = [...P.face, ...P.eyes, ...P.lips, ...P.neck].map(o => tr(o.t))
   const low = s => s.charAt(0).toLowerCase() + s.slice(1)
   const care = [
     ...(a.pregnancy && a.pregnancy !== 'no' ? [a.pregnancy === 'pregnant' ? 'Pregnancy' : 'Breastfeeding'] : []),
     ...a.conditions,
     ...a.meds.map(m => (m === 'rx_other' && a.medsOther ? a.medsOther : SAFETY.find(x => x.k === 'meds').o.find(o => o[0] === m)?.[1])).filter(Boolean),
-  ]
+  ].map(x => tr(x))
   const choose = [
     // Each line matches a rule in the product verdicts (utils/ingredients-guide.js LIFE_BONUS).
     ...(P.age != null ? [['Gentle essentials', 'Prevention', 'Glow & fine lines', 'Firmness & comfort', 'Firmness & comfort'][P.age]] : []),
@@ -1519,28 +1523,28 @@ const Final = () => {
     ...(P.tone >= 3 ? ['SPF with no white cast', 'Gentle care for dark spots'] : []),
     ...(P.lifeYes?.[2] ? ['High sun protection'] : []),
     ...(P.lifeYes?.[3] ? ['Light textures'] : []),
-  ]
+  ].map(x => tr(x))
   const sec = [
-    ['heart', 'Your goals', P.goals.map(g => g.t)],
-    ['sunny-outline', 'Your skin', type ? [`${type} skin${a.reactivity === 'often' ? ', sensitive' : ''}`] : []],
-    ['shield-check', 'Your priority', [P.priority, P.secondary].filter(Boolean).map((c, n) => `${n + 1}. ${CONCERN_LABEL[c] || c}`)],
-    ['eye', 'What we\'ll track', issues.length > 3 ? [...issues.slice(0, 3), `+ ${issues.length - 3} more`] : issues],
-    ['ban-outline', 'What we avoid for you', [...a.avoid.map(x => `No ${low(x)}`), ...a.prefs.map(x => ({ fragrance_free: 'Fragrance-free', vegan: 'Vegan only' })[x])]],
+    ['heart', 'Your goals', P.goals.map(g => tr(g.t))],
+    ['sunny-outline', 'Your skin', type ? [`${tr(`${type} skin`)}${a.reactivity === 'often' ? `, ${tr('sensitive')}` : ''}`] : []],
+    ['shield-check', 'Your priority', [P.priority, P.secondary].filter(Boolean).map((c, n) => `${n + 1}. ${tr(CONCERN_LABEL[c] || c)}`)],
+    ['eye', 'What we\'ll track', issues.length > 3 ? [...issues.slice(0, 3), tr('+ {n} more', { n: issues.length - 3 })] : issues],
+    ['ban-outline', 'What we avoid for you', [...a.avoid.map(x => tr(`No ${low(x)}`)), ...a.prefs.map(x => ({ fragrance_free: 'Fragrance-free', vegan: 'Vegan only' })[x]).filter(Boolean).map(x => tr(x))]],
     ['heart', 'We take care with', care],
     ['color-wand-outline', 'We choose for you', choose],
-  ].filter(x => x[2].length)
-  const share = () => Share.share({ message: `My Skyn Profile on Skynkod\n${sec.map(([, k, v]) => `${k}: ${v.join(', ')}`).join('\n')}` }).catch(() => {})
+  ].filter(x => x[2].length).map(([icon, label, list]) => [icon, tr(label), list])
+  const share = () => Share.share({ message: `${tr('My Skyn Profile on Skynkod')}\n${sec.map(([, k, v]) => `${k}: ${v.join(', ')}`).join('\n')}` }).catch(() => {})
   const cw = Math.min(W - 70, 290)
   return (
     <Page>
       <Bar />
       <Rise style={{ alignItems: 'center' }}>
-        <Text style={[t.h1, { textAlign: 'center' }]}>All set{nm}!</Text>
-        <Text style={[t.p, { textAlign: 'center', marginTop: 6 }]}>Your Skyn Profile is ready.</Text>
+        <Text style={[t.h1, { textAlign: 'center' }]}>{tr('All set{nm}!', { nm })}</Text>
+        <Text style={[t.p, { textAlign: 'center', marginTop: 6 }]}>{tr('Your Skyn Profile is ready.')}</Text>
       </Rise>
       <Pop delay={100} style={{ width: cw, height: cw, alignSelf: 'center', marginTop: 14, marginBottom: 4 }}>
         <Image source={IMG.cards} style={{ width: cw, height: cw }} resizeMode="contain" />
-        <Text style={[F.s, styles.cardLabel, { left: cw * 0.31, right: cw * 0.03, top: cw * 0.69 }]}>YOUR SKYN PROFILE</Text>
+        <Text style={[F.s, styles.cardLabel, { left: cw * 0.31, right: cw * 0.03, top: cw * 0.69 }]}>{tr('YOUR SKYN PROFILE')}</Text>
       </Pop>
       {/* One glass card with a line per section, like the mockup, filled with her answers. */}
       <Rise i={3} style={styles.list}>
@@ -1570,7 +1574,7 @@ const TIME_ROWS = [
 const toMin = text => { const [h, m] = String(text).split(':').map(Number); return h * 60 + m }
 const toText = min => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 const Notify = () => {
-  const { F, W, userId, finish, saving } = useOb()
+  const { tr, F, W, userId, finish, saving } = useOb()
   const t = useType()
   const [times, setTimes] = useState(DEFAULT_TIMES)
   const shift = (row, step) => {
@@ -1597,32 +1601,32 @@ const Notify = () => {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Text style={[F.s, { fontSize: 11, letterSpacing: 0.6, color: C.soft }]}>SKYNKOD</Text>
-              <Text style={[F.r, { fontSize: 11, color: C.mute }]}>now</Text>
+              <Text style={[F.r, { fontSize: 11, color: C.mute }]}>{tr('now')}</Text>
             </View>
-            <Text style={[F.s, { fontSize: 14, color: C.ink, marginTop: 2 }]}>Evening routine</Text>
-            <Text style={[F.r, { fontSize: 13, color: C.soft }]}>Cleanse, then your evening routine.</Text>
+            <Text style={[F.s, { fontSize: 14, color: C.ink, marginTop: 2 }]}>{tr('Evening routine')}</Text>
+            <Text style={[F.r, { fontSize: 13, color: C.soft }]}>{tr('Cleanse, then your evening routine.')}</Text>
           </View>
         </Rise>
       </View>
       <Rise i={2} style={{ marginTop: 22 }}>
-        <Text style={[t.h2, { textAlign: 'center' }]}>A gentle reminder, morning and evening?</Text>
-        <Text style={[t.hint, { textAlign: 'center' }]}>Tap the times that fit your day.</Text>
+        <Text style={[t.h2, { textAlign: 'center' }]}>{tr('A gentle reminder, morning and evening?')}</Text>
+        <Text style={[t.hint, { textAlign: 'center' }]}>{tr('Tap the times that fit your day.')}</Text>
       </Rise>
       <Rise i={3} style={[styles.list, { marginTop: 16 }]}>
         {TIME_ROWS.map((row, i) => (
           <View key={row.key} style={[styles.listRow, i === TIME_ROWS.length - 1 && { borderBottomWidth: 0 }]}>
             <LineIcon name={row.icon} size={22} />
             <View style={{ flex: 1 }}>
-              <Text style={[F.s, { fontSize: 14.5, color: C.ink }]}>{row.title}</Text>
-              <Text style={[F.r, { fontSize: 12, color: C.soft }]}>{row.s}</Text>
+              <Text style={[F.s, { fontSize: 14.5, color: C.ink }]}>{tr(row.title)}</Text>
+              <Text style={[F.r, { fontSize: 12, color: C.soft }]}>{tr(row.s)}</Text>
             </View>
-            <Pressable onPress={() => shift(row, -30)} hitSlop={8} accessibilityLabel="Earlier"><Ionicons name="chevron-back" size={18} color={C.mauve2} /></Pressable>
+            <Pressable onPress={() => shift(row, -30)} hitSlop={8} accessibilityLabel={tr('Earlier')}><Ionicons name="chevron-back" size={18} color={C.mauve2} /></Pressable>
             <Text style={[F.s, { fontSize: 15, color: C.ink, minWidth: 48, textAlign: 'center' }]}>{times[row.key]}</Text>
-            <Pressable onPress={() => shift(row, 30)} hitSlop={8} accessibilityLabel="Later"><Ionicons name="chevron-forward" size={18} color={C.mauve2} /></Pressable>
+            <Pressable onPress={() => shift(row, 30)} hitSlop={8} accessibilityLabel={tr('Later')}><Ionicons name="chevron-forward" size={18} color={C.mauve2} /></Pressable>
           </View>
         ))}
       </Rise>
-      <Rise i={4}><Text style={[t.hint, { textAlign: 'center', marginTop: 12 }]}>If your evening routine isn't ticked by 21:00, one gentle nudge. Plus a water reminder in the afternoon. You can change everything in Settings.</Text></Rise>
+      <Rise i={4}><Text style={[t.hint, { textAlign: 'center', marginTop: 12 }]}>{tr("If your evening routine isn't ticked by 21:00, one gentle nudge. Plus a water reminder in the afternoon. You can change everything in Settings.")}</Text></Rise>
       <Spacer />
       <Btn title="Turn on reminders" disabled={saving} onPress={() => save(true)} />
       <Ghost title="Not now" onPress={() => save(false)} />
@@ -1632,7 +1636,7 @@ const Notify = () => {
 
 // Under 18: a kind page with a few articles to read (the account is deleted).
 const Minor = ({ onLeave }) => {
-  const { F, insets } = useOb()
+  const { tr, F, insets } = useOb()
   const t = useType()
   const [article, setArticle] = useState(null)
   const reads = [...articlesIn('basics'), ...articlesIn('myths')]
@@ -1642,23 +1646,23 @@ const Minor = ({ onLeave }) => {
       <View style={styles.bar}>
         {open ? <Pressable onPress={() => setArticle(null)} hitSlop={12}><Ionicons name="arrow-back" size={22} color={C.ink} /></Pressable> : null}
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => onLeave?.()} hitSlop={12}><Text style={[F.s, { color: C.mauve2 }]}>Close</Text></Pressable>
+        <Pressable onPress={() => onLeave?.()} hitSlop={12}><Text style={[F.s, { color: C.mauve2 }]}>{tr('Close')}</Text></Pressable>
       </View>
       {open ? (
         <>
-          <Text style={t.h1}>{open.title}</Text>
+          <Text style={t.h1}>{tr(open.title)}</Text>
           <ArticleBody article={open} />
         </>
       ) : (
         <>
           <Image source={KODA.calm} style={{ width: 120, height: 120, alignSelf: 'center' }} resizeMode="contain" />
-          <Text style={[t.h2, { textAlign: 'center', marginTop: 16 }]}>Skynkod is for adults (18+)</Text>
-          <Text style={[t.p, { textAlign: 'center' }]}>Meanwhile, the basics are enough: a gentle cleanser, a moisturizer and sunscreen every morning. For acne, talk to a doctor or a dermatologist.</Text>
+          <Text style={[t.h2, { textAlign: 'center', marginTop: 16 }]}>{tr('Skynkod is for adults (18+)')}</Text>
+          <Text style={[t.p, { textAlign: 'center' }]}>{tr('Meanwhile, the basics are enough: a gentle cleanser, a moisturizer and sunscreen every morning. For acne, talk to a doctor or a dermatologist.')}</Text>
           <View style={{ marginTop: 22, gap: 10 }}>
             {reads.map(a => (
               <Pressable key={a.id} onPress={() => setArticle(a.id)} style={styles.row}>
                 <Ionicons name={a.icon} size={18} color={C.mauve2} />
-                <Text style={[F.m, { flex: 1, fontSize: 14.5, color: C.ink }]}>{a.title}</Text>
+                <Text style={[F.m, { flex: 1, fontSize: 14.5, color: C.ink }]}>{tr(a.title)}</Text>
                 <Ionicons name="chevron-forward" size={16} color={C.mute} />
               </Pressable>
             ))}
@@ -1671,6 +1675,8 @@ const Minor = ({ onLeave }) => {
 
 // mode (My Skyn Profile): { chapters, answers, row, onDone(answers, health), onCancel }
 export default function OnboardingScreen({ userId, onComplete, onLeave, mode, onSignedIn, onHaveAccount }) {
+  // The translator (t is the type scale in this file).
+  const tr = useT()
   const insets = useSafeAreaInsets()
   const { width: W, height: H } = useWindowDimensions()
   const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
@@ -1744,6 +1750,7 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
   const kodaV = useRef(new Animated.Value(0)).current
   const say = (text, mood = 'happy') => {
     clearTimeout(kodaTimer.current)
+    text = tr(text)
     setKoda({ text, mood })
     kodaV.setValue(0)
     Animated.timing(kodaV, { toValue: 1, duration: 300, useNativeDriver: true }).start()
@@ -1838,9 +1845,9 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
             // Never lost in silence (audit 2026-11-30): she can try again, or go on and redo it later from her profile.
             await logError('OnboardingScreen_saveProfile', new Error('Profile not saved'), { userId }, 'warn')
             setSaving(false)
-            Alert.alert('Couldn’t save your answers', 'Check your connection and try again.', [
-              { text: 'Continue anyway', style: 'cancel', onPress: async () => { await AsyncStorage.removeItem(PENDING_KEY).catch(() => {}); await onComplete(options) } },
-              { text: 'Try again', onPress: () => finish(save, options) },
+            Alert.alert(tr('Couldn’t save your answers'), tr('Check your connection and try again.'), [
+              { text: tr('Continue anyway'), style: 'cancel', onPress: async () => { await AsyncStorage.removeItem(PENDING_KEY).catch(() => {}); await onComplete(options) } },
+              { text: tr('Try again'), onPress: () => finish(save, options) },
             ])
             return
           }
@@ -1856,7 +1863,7 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
     }
   }
 
-  const ctx = { F, W, H, insets, P, set, go, back, say, nm, terms, setTerms, health, setHealth, answersOf, finish, saving, userId, mode, onSignedIn, onHaveAccount, pending, cur }
+  const ctx = { tr, F, W, H, insets, P, set, go, back, say, nm, terms, setTerms, health, setHealth, answersOf, finish, saving, userId, mode, onSignedIn, onHaveAccount, pending, cur }
 
   // After the neck: "What matters most" when she has two concerns or more (sign-up only).
   const afterNeck = neck => (!mode && spottedZones({ ...P, neck }).length ? 'spotted' : 'neckDone')
@@ -1879,7 +1886,7 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
           if (userId) deleteAccount().then(res => {
             if (res?.success === false) {
               logError('Onboarding_minorDelete', new Error(res.error || 'delete failed'), {}, 'warn')
-              Alert.alert('Couldn’t delete the account', 'Check your connection and try again, or write to us from skynkod.com.')
+              Alert.alert(tr('Couldn’t delete the account'), tr('Check your connection and try again, or write to us from skynkod.com.'))
             }
           }).catch(error => logError('Onboarding_minorDelete', error, {}, 'warn'))
         }} />} />
@@ -1896,7 +1903,7 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
       content = (
         <Between from="skin" next="face" onGo={() => go('face')} summary={
           <>
-            <Summary label="Your skin type" items={type ? [`${type}${P.skinYes?.[0] ? ', sensitive' : ''}`] : []} d={SKIN_WHY[type]} empty={false} />
+            <Summary label="Your skin type" items={type ? [`${tr(type)}${P.skinYes?.[0] ? `, ${tr('sensitive')}` : ''}`] : []} d={SKIN_WHY[type]} empty={false} />
             <Summary label="Your goals" items={P.goals.map(g => g.t)} empty={false} />
           </>
         } />
@@ -1926,7 +1933,7 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
       <FaceZones z="face" q="Where do you get breakouts?" h="Tap the zones on the face." zones={ZONES} initial={P.faceZones}
         onDone={on => { set({ faceZones: on }); if (cur.queue.length) go('family', { queue: cur.queue, k: cur.queue[0] }); else go('faceDone') }} />
     ); break
-    case 'faceDone': content = <Between from="face" next="eyes" onGo={() => go('eyes')} summary={<Summary label="You identified" items={[...P.face.map(o => o.t), ...(P.face.some(o => DETAILS.acne[1].includes(o)) && P.faceZones.length ? [`Breakouts: ${P.faceZones.map(z => z.t.toLowerCase()).join(', ')}`] : [])]} />} />; break
+    case 'faceDone': content = <Between from="face" next="eyes" onGo={() => go('eyes')} summary={<Summary label="You identified" items={[...P.face.map(o => o.t), ...(P.face.some(o => DETAILS.acne[1].includes(o)) && P.faceZones.length ? [`${tr('Breakouts')}: ${P.faceZones.map(z => tr(z.t).toLowerCase()).join(', ')}`] : [])]} />} />; break
     case 'eyes': content = <YesNo z="eyes" q="Anything around your eyes?" h="Dark circles, puffiness, fine lines…" onDone={y => { if (y) return go('eyeTypes'); set({ eyes: [] }); go('eyesDone') }} />; break
     case 'eyeTypes': content = <PhotoPick z="eyes" q="What do you notice?" h="Dark circles don't all have the same cause, so not the same solution." opts={EYES} initial={P.eyes} onDone={sel => { set({ eyes: sel }); go('eyesDone') }} />; break
     case 'eyesDone': content = <Between from="eyes" next="lips" onGo={() => go('lips')} summary={<Summary label="You identified" items={P.eyes.map(o => o.t)} />} />; break

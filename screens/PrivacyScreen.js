@@ -48,7 +48,7 @@ export default function PrivacyScreen({ navigation }) {
     if (exporting) return
     setExporting(true)
     try {
-      await exportMyData(user.id)
+      await exportMyData(user.id, t('My Skynkod data'))
     } catch (error) {
       await logError('PrivacyScreen_export', error)
       Alert.alert(t('Something went wrong'), t('Please try again.'))
@@ -76,7 +76,7 @@ export default function PrivacyScreen({ navigation }) {
   }
 
   const toggleLock = async (on) => {
-    const ok = await setLock(on, on ? t('Lock Skynkod with Face ID') : t('Turn off the lock')).catch(() => false)
+    const ok = await setLock(on, on ? t('Lock Skynkod with Face ID') : t('Turn off the lock'), t('Use passcode')).catch(() => false)
     if (ok) setLockOn(on)
   }
 

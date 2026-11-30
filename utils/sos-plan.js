@@ -24,6 +24,8 @@ export const ISSUES = [
   { id: 'waxing', label: 'After facial waxing', short: 'After waxing', icon: 'cut-outline' },
 ]
 export const issueOf = id => ISSUES.find(i => i.id === id) || null
+// A plan's title ("Breakout + Redness") in her language: each problem on its own.
+export const sosTitle = (t, title) => (title ? title.split(' + ').map(x => t(x)).join(' + ') : title)
 
 // Journal tags → problems.
 export const issuesFromTags = (tags = []) => {
@@ -205,7 +207,7 @@ export const buildSosPlan = (issues, answers = {}, profile = null) => {
       ? 'If calm, bring back one paused product every other night. Still red or burning? See a dermatologist.'
       : 'Bring back your paused products one at a time, a few days apart.')
 
-    const avoid = [
+    const avoidList = [
       ...(i < 3 && reaction ? ['Any new product'] : []),
       ...(irritated ? ['Hot water on your face'] : []),
       ...((procedure || waxing) && i < 3 ? ['Sun, sauna and intense sport'] : []),
@@ -213,12 +215,13 @@ export const buildSosPlan = (issues, answers = {}, profile = null) => {
       ...(has('breakout') ? ['Picking or squeezing'] : []),
       ...(fungal ? ['Oils and rich butters'] : []),
       ...(p === 'check' ? ['Restarting everything at once'] : []),
-    ].join(', ') || 'New products'
+    ]
+    const avoid = avoidList.join(', ') || 'New products'
 
     const title = p === 'calm' ? 'Calm' : p === 'treat' ? 'Treat' : i === 5 ? 'Check in' : 'Restart gently'
     const icon = p === 'calm' ? 'snow-outline' : p === 'treat' ? (active ? 'flask-outline' : 'leaf-outline') : i === 5 ? 'eye-outline' : 'star-outline'
     const needs = [...new Set([...baseMorning, ...evening].map(s => s.need).filter(Boolean))]
-    return { icon, title, morning: baseMorning, evening, tips, avoid, needs, ownedOnly: reaction && i < 3 }
+    return { icon, title, morning: baseMorning, evening, tips, avoid, avoidList: avoidList.length ? avoidList : ['New products'], needs, ownedOnly: reaction && i < 3 }
   })
 
   const names = issues.map(id => issueOf(id)?.short).filter(Boolean)

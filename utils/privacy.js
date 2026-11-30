@@ -12,7 +12,8 @@ import { clearChatHistory } from './chat-service'
 // ---------- A copy of my data, right now ----------
 const MY_TABLES = ['journal_entries', 'skin_checkins', 'routines', 'routine_completions', 'routine_archive', 'skin_events', 'water_log', 'user_state', 'user_products', 'rekod_plans', 'dekod_results', 'photos', 'chat_history', 'expenses', 'product_submissions', 'user_skin_conditions', 'app_events', 'product_prices', 'product_requests']
 
-export const exportMyData = async (userId) => {
+// `title`: the share sheet's title, in her language.
+export const exportMyData = async (userId, title = 'My Skynkod data') => {
   const [{ data: account }, ...tables] = await Promise.all([
     supabase.from('users').select('*').eq('id', userId).maybeSingle(),
     ...MY_TABLES.map(table => supabase.from(table).select('*').eq('user_id', userId)),
@@ -22,7 +23,7 @@ export const exportMyData = async (userId) => {
   const file = new File(Paths.cache, `skynkod-my-data-${new Date().toISOString().slice(0, 10)}.json`)
   file.create({ overwrite: true })
   await file.write(JSON.stringify(data, null, 2))
-  if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'My Skynkod data' })
+  if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: title })
   return file.uri
 }
 
@@ -52,13 +53,13 @@ export const setDiscreet = async (userId, on) => {
 const LOCK_KEY = 'skynkod_app_lock'
 export const isLockOn = async () => (await AsyncStorage.getItem(LOCK_KEY).catch(() => null)) === '1'
 export const canLock = async () => (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync())
-export const unlock = async (promptMessage) => {
-  const result = await LocalAuthentication.authenticateAsync({ promptMessage, fallbackLabel: 'Use passcode' })
+export const unlock = async (promptMessage, fallbackLabel = 'Use passcode') => {
+  const result = await LocalAuthentication.authenticateAsync({ promptMessage, fallbackLabel })
   return result.success
 }
 // Turning it on or off asks for Face ID first, so nobody else can change it.
-export const setLock = async (on, promptMessage) => {
-  if (!(await unlock(promptMessage))) return false
+export const setLock = async (on, promptMessage, fallbackLabel) => {
+  if (!(await unlock(promptMessage, fallbackLabel))) return false
   if (on) await AsyncStorage.setItem(LOCK_KEY, '1')
   else await AsyncStorage.removeItem(LOCK_KEY)
   return true
