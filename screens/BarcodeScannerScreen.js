@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, Image, Alert, Animated, Easing } from 'react-native'
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, Alert, Animated, Easing } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -7,13 +7,12 @@ import { useIsFocused } from '@react-navigation/native'
 import { Screen, Button, EmptyState, useColors } from '../components/ui'
 import { useT } from '../utils/LanguageContext'
 import { lookupBarcode } from '../utils/catalog'
-import { useAuth } from '../utils/AuthContext'
-import { proposeProduct, takeProductPhoto, addProposalPhotos } from '../utils/contributions'
+import { takeIngredientPhoto, readIngredientPhoto } from '../utils/contributions'
 import { logError } from '../utils/errorLogger'
 import { requestProduct } from '../utils/community-data'
 import { track } from '../utils/analytics'
 import { SPACING, RADIUS } from '../utils/theme'
-import { GTYPE, GFW, glassCard } from '../components/glossy'
+import { GTYPE, GFW } from '../components/glossy'
 
 // Full-screen camera that reads a product barcode and opens its page.
 export default function BarcodeScannerScreen({ navigation, route }) {
@@ -22,13 +21,11 @@ export default function BarcodeScannerScreen({ navigation, route }) {
   const insets = useSafeAreaInsets()
   const isFocused = useIsFocused()
   const [permission, requestPermission] = useCameraPermissions()
-  const { user } = useAuth()
-  const [status, setStatus] = useState('scanning') // scanning | looking | notFound | error | propose | thanks
+  const [status, setStatus] = useState('scanning') // scanning | looking | notFound | error | reading | retake | readError
   const busy = useRef(false)
   const [unknown, setUnknown] = useState(null) // { barcode, brandHint, suggestion }
-  // Her proposal for an unknown product: the barcode, and optional photos.
-  const [photos, setPhotos] = useState({ front: null, back: null })
-  const [sending, setSending] = useState(false)
+  // What went wrong with a photo of the ingredient list: a retake tip, or why it couldn't be read.
+  const [readNote, setReadNote] = useState(null)
   // A pink light sweeps the frame while it looks for a barcode; the frame turns pink once one is read (as on skynkod.com).
   const laser = useRef(new Animated.Value(0)).current
   const found = useRef(new Animated.Value(0)).current
@@ -74,33 +71,47 @@ export default function BarcodeScannerScreen({ navigation, route }) {
 
   const scanAgain = () => {
     busy.current = false
-    setPhotos({ front: null, back: null })
+    setUnknown(null)
+    setReadNote(null)
     setStatus('scanning')
   }
 
-  const snap = async (side) => {
+  // A photo of the ingredient list (Lita, 30 Nov 2026): Claude reads it, the
+  // product page shows at once whether it suits this skin, and the list joins the
+  // contributions. After an unknown barcode, or for a product with no barcode.
+  const photographIngredients = async () => {
+    const before = status
+    busy.current = true
     try {
-      const photo = await takeProductPhoto()
-      if (photo?.denied) return Alert.alert(t('Allow the camera'), t('Allow camera access in your settings to add photos.'))
-      if (photo) setPhotos(p => ({ ...p, [side]: photo }))
+      const photo = await takeIngredientPhoto()
+      if (photo?.denied) {
+        if (before === 'scanning') busy.current = false
+        return Alert.alert(t('Allow the camera'), t('Allow camera access in your settings to add photos.'))
+      }
+      if (!photo?.base64) {
+        if (before === 'scanning') busy.current = false
+        return
+      }
+      setStatus('reading')
+      const result = await readIngredientPhoto({ base64: photo.base64, barcode: unknown?.barcode, suggestion: unknown?.suggestion })
+      if (result.product) {
+        track('ingredients_photo', { barcode: !!unknown?.barcode, saved: result.saved, published: result.published })
+        scanAgain()
+        navigation.navigate('Product', { id: result.product.id || undefined, product: result.product, fromScan: Date.now(), photo: { saved: result.saved, published: result.published } })
+        return
+      }
+      if (result.retake) {
+        setReadNote(result.retake)
+        setStatus('retake')
+        return
+      }
+      if (result.error && result.error !== 'daily_limit') await logError('Scanner_ingredients', new Error(result.error), {}, 'warn')
+      setReadNote(result.error === 'daily_limit' ? t('You’ve read 10 ingredient lists today. Come back tomorrow for more.') : t('Check your connection and try again.'))
+      setStatus('readError')
     } catch (error) {
-      await logError('Scanner_photo', error, {}, 'warn')
-    }
-  }
-
-  // The barcode is always sent; the photos only if she took them.
-  const sendProposal = async () => {
-    setSending(true)
-    try {
-      const id = await proposeProduct({ userId: user.id, barcode: unknown.barcode, suggestion: unknown.suggestion })
-      if (id && (photos.front || photos.back)) await addProposalPhotos(user.id, id, photos)
-      track('product_proposed', { photos: [photos.front, photos.back].filter(Boolean).length })
-      setStatus('thanks')
-    } catch (error) {
-      await logError('Scanner_propose', error, {}, 'warn')
-      Alert.alert(t('Couldn’t send'), t('Check your connection and try again.'))
-    } finally {
-      setSending(false)
+      await logError('Scanner_ingredients', error, {}, 'warn')
+      setReadNote(t('Check your connection and try again.'))
+      setStatus('readError')
     }
   }
 
@@ -152,6 +163,16 @@ export default function BarcodeScannerScreen({ navigation, route }) {
         <Text style={styles.hint}>{t('Align the barcode in the frame')}</Text>
       </View>
 
+      {/* No barcode (or a product from abroad): its ingredient list is enough. */}
+      {status === 'scanning' ? (
+        <View style={[styles.noBarcodeWrap, { bottom: insets.bottom + SPACING.xl }]}>
+          <Pressable onPress={photographIngredients} style={styles.noBarcode} accessibilityRole="button">
+            <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.noBarcodeText}>{t('No barcode? Photograph the ingredients')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {status !== 'scanning' ? (
         <View style={[styles.sheet, { backgroundColor: colors.bg, paddingBottom: insets.bottom + SPACING.lg }]}>
           {status === 'looking' ? (
@@ -159,36 +180,19 @@ export default function BarcodeScannerScreen({ navigation, route }) {
               <ActivityIndicator color={colors.primary} />
               <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('Looking up this product…')}</Text>
             </View>
-          ) : status === 'propose' ? (
+          ) : status === 'reading' ? (
+            <View style={styles.sheetRow}>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={[GTYPE.bodyStrong, { color: colors.text, flex: 1 }]}>{t('Koda is reading the ingredient list…')}</Text>
+            </View>
+          ) : status === 'retake' || status === 'readError' ? (
             <>
-              <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('Help us add this product')}</Text>
-              <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 4, lineHeight: 18 }]}>
-                {t('Photos are optional: the front, and the ingredient list on the back. We check every product before it joins Skynkod.')}
+              <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>
+                {status === 'retake' ? t('We couldn’t read the whole list') : t('Couldn’t read the photo')}
               </Text>
-              <View style={styles.photoRow}>
-                {[['front', 'Front'], ['back', 'Ingredients']].map(([side, label]) => (
-                  <Pressable key={side} onPress={() => snap(side)} style={[styles.photoSlot, { borderColor: colors.border, ...glassCard(colors) }]} accessibilityRole="button" accessibilityLabel={t(label)}>
-                    {photos[side] ? (
-                      <Image source={{ uri: photos[side].uri }} style={styles.photoImg} />
-                    ) : (
-                      <>
-                        <Ionicons name="camera-outline" size={22} color={colors.muted} />
-                        <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 4 }]}>{t(label)}</Text>
-                      </>
-                    )}
-                  </Pressable>
-                ))}
-              </View>
-              <Button title={t('Send')} icon="send" loading={sending} onPress={sendProposal} style={{ marginTop: SPACING.lg }} />
-              <Button title={t('Cancel')} variant="secondary" onPress={() => setStatus('notFound')} style={{ marginTop: SPACING.sm }} />
-            </>
-          ) : status === 'thanks' ? (
-            <>
-              <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('Thank you! 🌿')}</Text>
-              <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 4, lineHeight: 18 }]}>
-                {t('We’ll check this product and add it to Skynkod. Each product accepted earns you points towards the Official Contributor badge.')}
-              </Text>
-              <Button title={t('Scan again')} onPress={scanAgain} style={{ marginTop: SPACING.lg }} />
+              <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 4, lineHeight: 18 }]}>{t(readNote || '')}</Text>
+              <Button title={t('Take the photo again')} icon="camera-outline" onPress={photographIngredients} style={{ marginTop: SPACING.lg }} />
+              <Button title={t('Scan again')} variant="secondary" onPress={scanAgain} style={{ marginTop: SPACING.sm }} />
             </>
           ) : (
             <>
@@ -197,15 +201,16 @@ export default function BarcodeScannerScreen({ navigation, route }) {
               </Text>
               <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 4 }]}>
                 {status === 'notFound'
-                  ? unknown?.suggestion?.name
-                    ? t('It looks like {product}. Help us add it, or find it in our list.', { product: [unknown.suggestion.brand, unknown.suggestion.name].filter(Boolean).join(' ') })
-                    : unknown?.brandHint
-                    ? t('It looks like a {brand} product. Find it in our list and the scanner will recognise it next time.', { brand: unknown.brandHint })
-                    : t('Find it in our list and the scanner will recognise it next time.')
+                  ? [
+                      unknown?.suggestion?.name
+                        ? t('It looks like {product}.', { product: [unknown.suggestion.brand, unknown.suggestion.name].filter(Boolean).join(' ') })
+                        : unknown?.brandHint ? t('It looks like a {brand} product.', { brand: unknown.brandHint }) : null,
+                      t('Photograph its ingredient list: Koda tells you if it suits your skin, and it helps add the product for everyone.'),
+                    ].filter(Boolean).join(' ')
                   : t('Check your connection and try again.')}
               </Text>
               {status === 'notFound' ? (
-                <Button title={t('Help us add it')} icon="add-circle-outline" onPress={() => setStatus('propose')} style={{ marginTop: SPACING.lg }} />
+                <Button title={t('Photograph the ingredients')} icon="camera-outline" onPress={photographIngredients} style={{ marginTop: SPACING.lg }} />
               ) : null}
               {status === 'notFound' ? (
                 <Button
@@ -239,7 +244,7 @@ const styles = StyleSheet.create({
   hint: { color: '#FFFFFF', marginTop: SPACING.lg, fontSize: 14, ...GFW('500') },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: SPACING.xl },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  photoRow: { flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.lg },
-  photoSlot: { flex: 1, height: 110, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  photoImg: { width: '100%', height: '100%' },
+  noBarcodeWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  noBarcode: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 10, paddingHorizontal: SPACING.lg, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' },
+  noBarcodeText: { color: '#FFFFFF', fontSize: 14, ...GFW('600') },
 })

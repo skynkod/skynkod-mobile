@@ -32,6 +32,45 @@ export const takeProductPhoto = async () => {
   return image.saveAsync({ format: SaveFormat.JPEG, compress: 0.75 })
 }
 
+// ---------- Ingredient list from a photo (Lita, 30 Nov 2026) ----------
+// Claude copies the list on the server, the app checks it against the person's
+// skin at once, and the list joins the contributions (free, 10 photos a day).
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL
+
+// Opens the camera; a sharp JPEG (small print needs more pixels than a face), or null if cancelled.
+export const takeIngredientPhoto = async () => {
+  const permission = await ImagePicker.requestCameraPermissionsAsync()
+  if (!permission.granted) return { denied: true }
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 })
+  if (result.canceled || !result.assets?.length) return null
+  const context = ImageManipulator.manipulate(result.assets[0].uri)
+  context.resize({ width: 1600 })
+  const image = await context.renderAsync()
+  return image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85, base64: true })
+}
+
+// Returns { product, saved, published } or { retake } or { error }.
+// product has no id until the list is published for everyone.
+export const readIngredientPhoto = async ({ base64, barcode, suggestion }) => {
+  try {
+    if (!API_URL) return { error: 'not_configured' }
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return { error: 'signed_out' }
+    const response = await fetch(`${API_URL.replace(/\/$/, '')}/ingredients/read`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ image: base64, barcode: barcode || null, suggestion: suggestion || null }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) return { error: data.error || `HTTP ${response.status}` }
+    if (!data.ok) return { retake: data.retake }
+    return { product: { ...data.product, fromPhoto: true }, saved: !!data.saved, published: !!data.published }
+  } catch (error) {
+    return { error: error.message }
+  }
+}
+
 // Uploads the photos she took and attaches them to her proposal.
 export const addProposalPhotos = async (userId, submissionId, { front, back }) => {
   const upload = async (photo, side) => {
@@ -86,7 +125,8 @@ export const getProposalsToReview = async () => {
   if (error) throw error
   const byBarcode = {}
   for (const s of data || []) {
-    const key = s.barcode.replace(/^0+/, '')
+    // A list photographed on a product with no barcode stands on its own.
+    const key = s.barcode ? s.barcode.replace(/^0+/, '') : `id-${s.id}`
     byBarcode[key] = byBarcode[key] || { ...s, people: 0, photos: [] }
     const group = byBarcode[key]
     group.people += 1

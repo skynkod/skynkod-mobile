@@ -33,10 +33,11 @@ const paidUntil = async (userId) => {
   const key = `premium_until_${userId}`
   const kept = (await AsyncStorage.getItem(key).catch(() => null)) || null
   if (asked[userId] > Date.now() - 60000) return kept
-  const { data, error } = await supabase.from('users').select('premium_until').eq('id', userId).maybeSingle()
+  // gift_premium_until: a month offered for every 25 accepted contributions (Lita, 30 Nov 2026).
+  const { data, error } = await supabase.from('users').select('premium_until, gift_premium_until').eq('id', userId).maybeSingle()
   if (error) return kept
   asked[userId] = Date.now()
-  const server = data?.premium_until || null
+  const server = [data?.premium_until, data?.gift_premium_until].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] || null
   const later = [server, kept].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] || null
   await AsyncStorage.setItem(key, later || '').catch(() => {})
   return later

@@ -155,8 +155,8 @@ export default function ProductScreen({ navigation, route }) {
       <View style={styles.hero}>
         <ProductThumb product={product} style={styles.image} />
         <View style={{ flex: 1 }}>
-          <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{product.brand}</Text>
-          <Text style={[styles.name, { color: colors.text }]}>{product.name}</Text>
+          {product.brand ? <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{product.brand}</Text> : null}
+          <Text style={[styles.name, { color: colors.text }]}>{product.name || t('Product from your photo')}</Text>
           <Text style={[GTYPE.caption, { color: colors.muted, marginTop: 4, textTransform: 'capitalize' }]}>{t(product.category)}</Text>
           {prices ? (
             <Text style={[GTYPE.caption, { color: colors.text, marginTop: 6 }]}>
@@ -166,6 +166,25 @@ export default function ProductScreen({ navigation, route }) {
           ) : null}
         </View>
       </View>
+
+      {/* Read from a photo of its ingredient list (Lita, 30 Nov 2026): say so, and thank the person. */}
+      {product.fromPhoto ? (
+        <View style={[styles.decision, { borderColor: colors.border, ...glassCard(colors) }]}>
+          <View style={styles.decisionRow}>
+            <Ionicons name="camera-outline" size={20} color={colors.primary} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('Read from your photo')}</Text>
+              <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 2, lineHeight: 18 }]}>
+                {route?.params?.photo?.published
+                  ? t('Thanks to you, this product is now in Skynkod for everyone.')
+                  : route?.params?.photo?.saved
+                  ? t('Thank you! We’ll check this list, then add the product for everyone. Every product accepted counts towards your Official Contributor badge, and every 25 give you a month of Premium.')
+                  : t('Check the list on the pack if something looks different.')}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       {/* One decision card (Lita's audit, 2026-10-24): her skin today, whether to
           buy it or stop it, and Koda; the full verdict and ingredients follow. */}
@@ -183,13 +202,13 @@ export default function ProductScreen({ navigation, route }) {
           {owned && status !== 'owned' ? (
             <BuyAdvice verdict={buyVerdict({ product, profile, owned })} premium={stopAdvice.premium} style={{ marginBottom: 0, marginTop: match.notNow ? SPACING.md : 0 }} />
           ) : null}
-          {stopAdvice.inRoutine(product.id) ? (
+          {(product.id && stopAdvice.inRoutine(product.id)) ? (
             <StopAdvice advice={stopAdvice.adviceFor(product)} product={product} inRoutine premium={stopAdvice.premium}
               onStop={() => stopAdvice.stop(product)} onKeep={() => stopAdvice.keep(product, stopAdvice.adviceFor(product)?.kind)} />
           ) : null}
-          <View style={[styles.decisionFoot, { borderTopColor: colors.border }, !((match.notNow && match.tone !== 'danger') || (owned && status !== 'owned') || (stopAdvice.inRoutine(product.id) && stopAdvice.adviceFor(product))) && styles.decisionFootAlone]}>
+          <View style={[styles.decisionFoot, { borderTopColor: colors.border }, !((match.notNow && match.tone !== 'danger') || (owned && status !== 'owned') || ((product.id && stopAdvice.inRoutine(product.id)) && stopAdvice.adviceFor(product))) && styles.decisionFootAlone]}>
             <AskKodaLink label="Ask Koda about this product" returnTo="Product"
-              prefill={t('Should I use {product} with my routine? How and when?', { product: product.name })} />
+              prefill={t('Should I use {product} with my routine? How and when?', { product: product.name || t('this product') })} />
             {purgeOffer && !purgeOpen ? (
               <Pressable onPress={() => setPurgeOpen(purgeOffer)} hitSlop={4} style={{ marginTop: SPACING.sm }}>
                 <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{t('Spots since you started it? Purging or a reaction')} ›</Text>
@@ -404,7 +423,8 @@ export default function ProductScreen({ navigation, route }) {
         </Pressable>
       ) : null}
       {status === 'owned' && justOwned ? <PatchTestOffer userId={user?.id} product={product} profile={profile} /> : null}
-      {status === 'owned' ? null : (
+      {/* A list read from a photo has no catalogue product yet: nothing to add to a shelf. */}
+      {status === 'owned' || !product.id ? null : (
         <>
           {status === 'to_buy' ? (
             <View style={[styles.statusBar, { backgroundColor: colors.primarySoft }]}>
