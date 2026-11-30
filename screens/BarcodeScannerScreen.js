@@ -26,6 +26,8 @@ export default function BarcodeScannerScreen({ navigation, route }) {
   const [unknown, setUnknown] = useState(null) // { barcode, brandHint, suggestion }
   // What went wrong with a photo of the ingredient list: a retake tip, or why it couldn't be read.
   const [readNote, setReadNote] = useState(null)
+  // Free users' 3 photos of the week are used: the way on is Premium.
+  const [limitHit, setLimitHit] = useState(false)
   // A pink light sweeps the frame while it looks for a barcode; the frame turns pink once one is read (as on skynkod.com).
   const laser = useRef(new Animated.Value(0)).current
   const found = useRef(new Animated.Value(0)).current
@@ -73,6 +75,7 @@ export default function BarcodeScannerScreen({ navigation, route }) {
     busy.current = false
     setUnknown(null)
     setReadNote(null)
+    setLimitHit(false)
     setStatus('scanning')
   }
 
@@ -105,8 +108,12 @@ export default function BarcodeScannerScreen({ navigation, route }) {
         setStatus('retake')
         return
       }
-      if (result.error && result.error !== 'daily_limit') await logError('Scanner_ingredients', new Error(result.error), {}, 'warn')
-      setReadNote(result.error === 'daily_limit' ? t('You’ve read 10 ingredient lists today. Come back tomorrow for more.') : t('Check your connection and try again.'))
+      if (!['daily_limit', 'weekly_limit'].includes(result.error)) await logError('Scanner_ingredients', new Error(result.error), {}, 'warn')
+      setReadNote(
+        result.error === 'weekly_limit' ? t('You’ve used your 3 free ingredient photos this week. They come back on Monday, or go unlimited with Premium.')
+          : result.error === 'daily_limit' ? t('You’ve read 10 ingredient lists today. Come back tomorrow for more.')
+          : t('Check your connection and try again.'))
+      setLimitHit(result.error === 'weekly_limit')
       setStatus('readError')
     } catch (error) {
       await logError('Scanner_ingredients', error, {}, 'warn')
@@ -188,10 +195,14 @@ export default function BarcodeScannerScreen({ navigation, route }) {
           ) : status === 'retake' || status === 'readError' ? (
             <>
               <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>
-                {status === 'retake' ? t('We couldn’t read the whole list') : t('Couldn’t read the photo')}
+                {status === 'retake' ? t('We couldn’t read the whole list') : limitHit ? t('No photos left this week') : t('Couldn’t read the photo')}
               </Text>
               <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 4, lineHeight: 18 }]}>{t(readNote || '')}</Text>
-              <Button title={t('Take the photo again')} icon="camera-outline" onPress={photographIngredients} style={{ marginTop: SPACING.lg }} />
+              {limitHit ? (
+                <Button title={t('See Premium')} icon="diamond-outline" onPress={() => { scanAgain(); navigation.navigate('Premium') }} style={{ marginTop: SPACING.lg }} />
+              ) : (
+                <Button title={t('Take the photo again')} icon="camera-outline" onPress={photographIngredients} style={{ marginTop: SPACING.lg }} />
+              )}
               <Button title={t('Scan again')} variant="secondary" onPress={scanAgain} style={{ marginTop: SPACING.sm }} />
             </>
           ) : (

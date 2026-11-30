@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { supabase } from './supabase'
+import { viewHeaders } from './premium'
 
 // Products users propose after scanning a barcode Skynkod doesn't know. They
 // wait in product_submissions until an admin accepts them: nothing reaches the
@@ -34,7 +35,8 @@ export const takeProductPhoto = async () => {
 
 // ---------- Ingredient list from a photo (Lita, 30 Nov 2026) ----------
 // Claude copies the list on the server, the app checks it against the person's
-// skin at once, and the list joins the contributions (free, 10 photos a day).
+// skin at once, and the list joins the contributions. Its own limit: 3 photos a
+// week for free users (back every Monday), 10 a day with Premium.
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL
 
@@ -50,7 +52,7 @@ export const takeIngredientPhoto = async () => {
   return image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85, base64: true })
 }
 
-// Returns { product, saved, published } or { retake } or { error }.
+// Returns { product, saved, published } or { retake } or { error, resetsAt }.
 // product has no id until the list is published for everyone.
 export const readIngredientPhoto = async ({ base64, barcode, suggestion }) => {
   try {
@@ -59,11 +61,11 @@ export const readIngredientPhoto = async ({ base64, barcode, suggestion }) => {
     if (!session) return { error: 'signed_out' }
     const response = await fetch(`${API_URL.replace(/\/$/, '')}/ingredients/read`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}`, ...(await viewHeaders(session.user?.id)) },
       body: JSON.stringify({ image: base64, barcode: barcode || null, suggestion: suggestion || null }),
     })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok) return { error: data.error || `HTTP ${response.status}` }
+    if (!response.ok) return { error: data.error || `HTTP ${response.status}`, resetsAt: data.resetsAt || null }
     if (!data.ok) return { retake: data.retake }
     return { product: { ...data.product, fromPhoto: true }, saved: !!data.saved, published: !!data.published }
   } catch (error) {
