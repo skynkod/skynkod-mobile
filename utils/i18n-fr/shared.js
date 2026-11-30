@@ -20,7 +20,7 @@ export default {
   'Sun': 'Dim',
   'Sun exposure': 'Soleil',
   'Sagging skin': 'Peau relâchée',
-  'Sun damage': 'Dommages du soleil',
+  'Sun damage': 'Dommages solaires',
   'Stress': 'Stress',
   'Tell your doctor or midwife you are pregnant or breastfeeding: they will check your treatment is right for now.': 'Dis à ton médecin ou ta sage-femme que tu es enceinte ou que tu allaites : il ou elle vérifiera que ton traitement convient pour le moment.',
   'Prescribed by your doctor: use it exactly as they told you. Skynkod adds no other strong active on top.': 'Prescrit par ton médecin : utilise-le exactement comme indiqué. Skynkod n’ajoute aucun autre actif fort par-dessus.',

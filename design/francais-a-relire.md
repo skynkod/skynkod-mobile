@@ -2,7 +2,7 @@
 
 Les textes qu'on voit le plus, écran par écran. Si une phrase sonne mal, dis-moi laquelle et comment tu la dirais.
 
-## 4 choix à faire
+## 5 choix à faire
 
 1. **Le badge « Contributeur officiel »** est au masculin. Tu préfères :
    - « Contributeur officiel » (on garde) ;
@@ -14,6 +14,7 @@ Les textes qu'on voit le plus, écran par écran. Si une phrase sonne mal, dis-m
    - « Bilan du matin ».
 3. **« Dois-je l'acheter ? »** (titre sur la page produit) et **« Je l'achète ? »** (page Premium) disent la même chose de deux façons. On garde laquelle ?
 4. **Les noms de marque restés en anglais** : « Skyn Journey », « Skyn Profile », « Skyncyclopedia ». Tu les gardes comme ça ?
+5. **Le Maroc apparaît encore 2 fois dans l'encyclopédie** (en anglais aussi) : « les rituels du monde, en commençant par le Maroc » et « le mélasma, fréquent sur les peaux marocaines et foncées ». On enlève le Maroc (« peaux mates et foncées », « les rituels du monde ») ?
 
 ## Inscription
 
@@ -29,7 +30,7 @@ Les textes qu'on voit le plus, écran par écran. Si une phrase sonne mal, dis-m
 - 2 heures après le lavage, ta peau… Pense à une journée normale.
 - Ta peau rougit ou picote avec un nouveau produit ?
 - La crème solaire sera ta meilleure amie.
-- Je me suis trompé·e
+- C'était une erreur
 
 ## Accueil
 

@@ -129,7 +129,7 @@ Pose-moi toutes tes questions sur ta peau ! Je t’aide avec quoi aujourd’hui 
   'To try it': 'Pour essayer',
   // What Premium adds (utils/premium.js)
   'Your skin programme: 4 to 12 weeks built around your skin and your goals.': 'Ton programme peau : 4 à 12 semaines construites autour de ta peau et de tes objectifs.',
-  'Your skin scan: one selfie reads redness, shine, spots, blackheads, dryness, dark spots and dullness, and follows how they change.': 'Ton scan de peau : un selfie lit les rougeurs, la brillance, les boutons, les points noirs, la sécheresse, les taches pigmentaires et le teint terne, et suit leur évolution.',
+  'Your skin scan: one selfie reads redness, shine, spots, blackheads, dryness, dark spots and dullness, and follows how they change.': 'Ton scan de peau : un selfie analyse les rougeurs, la brillance, les boutons, les points noirs, la sécheresse, les taches pigmentaires et le teint terne, et suit leur évolution.',
   'Koda every day': 'Koda tous les jours',
   'Up to 20 questions a day to your skin coach, instead of 3 a week.': 'Jusqu’à 20 questions par jour à ton coach peau, au lieu de 3 par semaine.',
   'Emergency mode': 'Mode urgence',
@@ -167,7 +167,7 @@ Pose-moi toutes tes questions sur ta peau ! Je t’aide avec quoi aujourd’hui 
 
   // ---------- Profile (MoreScreen) ----------
   'Your skin right now': 'Ta peau en ce moment',
-  'Pregnancy, reacting skin, season': 'Grossesse, peau réactive, saison',
+  'Pregnancy, reacting skin, season': 'Grossesse, peau qui réagit, saison',
   'What’s safe for you now': 'Ce qui est sûr pour toi en ce moment',
   'My Skyn Profile': 'Mon Skyn Profile',
   'Your answers, editable anytime': 'Tes réponses, modifiables à tout moment',
