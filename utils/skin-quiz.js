@@ -129,15 +129,15 @@ export const computeSkinType = (a) => {
   return 'Normal'
 }
 
-// "Mystery signs" → what it might be. Never a diagnosis: we suggest seeing a doctor.
+// "Mystery signs" → what they can go with. Never a diagnosis (App Store 1.4.1, audit 2026-11-30): we suggest seeing a doctor.
 export const SUSPICIONS = {
-  Fungal: { from: ['tiny_itchy'], title: 'It might be fungal acne', text: 'Tiny, itchy, same-size bumps that get worse with heat are typical of fungal acne (malassezia). It needs different products from regular acne.', field: 'acne' },
-  Rosacea: { from: ['flush', 'vessels'], title: 'It might be rosacea', text: 'Redness that comes and goes, sometimes with small visible vessels, can be a sign of rosacea. Gentle products help; a doctor can confirm it and treat it.', field: 'condition' },
-  'Seborrheic dermatitis': { from: ['flaky'], title: 'It might be seborrheic dermatitis', text: 'Flaky, slightly greasy patches around the nose and eyebrows often come from seborrheic dermatitis.', field: 'condition' },
-  'Perioral dermatitis': { from: ['mouth'], title: 'It might be perioral dermatitis', text: 'Small stinging bumps around the mouth can be perioral dermatitis. Rich creams and some products can make it worse.', field: 'condition' },
-  Eczema: { from: ['itchy_dry'], title: 'It might be eczema', text: 'Dry, itchy patches, especially in skin folds, are common with eczema (atopic skin). Barrier-repair products help a lot.', field: 'condition' },
-  Psoriasis: { from: [], title: 'It might be psoriasis', text: 'Thick, red patches with silvery scales can be psoriasis. Gentle, fragrance-free care helps; a doctor can confirm it and treat it.', field: 'condition' },
-  Melasma: { from: ['brown'], title: 'It might be melasma', text: 'Brown patches that darken in summer are often melasma. Daily sunscreen is essential.', field: 'condition' },
+  Fungal: { from: ['tiny_itchy'], title: 'Signs that can go with fungal acne', text: 'Tiny, itchy, same-size bumps that get worse with heat often go with fungal acne (malassezia). It needs different products from regular acne.', field: 'acne' },
+  Rosacea: { from: ['flush', 'vessels'], title: 'Signs that can go with rosacea', text: 'Redness that comes and goes, sometimes with small visible vessels, can be a sign of rosacea. Gentle products help; a doctor can confirm it and treat it.', field: 'condition' },
+  'Seborrheic dermatitis': { from: ['flaky'], title: 'Signs that can go with seborrheic dermatitis', text: 'Flaky, slightly greasy patches around the nose and eyebrows can come from seborrheic dermatitis.', field: 'condition' },
+  'Perioral dermatitis': { from: ['mouth'], title: 'Signs that can go with perioral dermatitis', text: 'Small stinging bumps around the mouth can be perioral dermatitis. Rich creams and some products can make it worse.', field: 'condition' },
+  Eczema: { from: ['itchy_dry'], title: 'Signs that can go with eczema', text: 'Dry, itchy patches, especially in skin folds, are common with eczema (atopic skin). Barrier-repair products help a lot.', field: 'condition' },
+  Psoriasis: { from: [], title: 'Signs that can go with psoriasis', text: 'Thick, red patches with silvery scales can be psoriasis. Gentle, fragrance-free care helps; a doctor can confirm it and treat it.', field: 'condition' },
+  Melasma: { from: ['brown'], title: 'Signs that can go with melasma', text: 'Brown patches that darken in summer can be melasma. Daily sunscreen is essential.', field: 'condition' },
 }
 export const DOCTOR_NOTE = 'Only a doctor or dermatologist can confirm it. We recommend seeing one. Meanwhile, Skynkod avoids the ingredients known to make it worse.'
 

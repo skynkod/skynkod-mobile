@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, StyleSheet, TextInput, FlatList, Pressable, ActivityIndicator, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { KodaFace } from '../components/Koda';
-import { askKoda, generateKodaIntroduction, getKodaQuota } from '../utils/koda-ai';
+import { askKoda, generateKodaIntroduction, getKodaQuota, hasKodaConsent, giveKodaConsent } from '../utils/koda-ai';
 import { getSituation } from '../utils/emergency-plans';
 import { useLanguage } from '../utils/LanguageContext';
 import { useSkinProfile } from '../utils/useSkinProfile';
@@ -81,11 +81,25 @@ function KodaScreenInner({ route, navigation }) {
     if (user?.id) isDiscreet(user.id).then(d => { if (d) setMessages([intro(t)]); }).catch(() => {});
   }, [user?.id]));
 
+  // Asked once, before the first question: where her messages go (audit 2026-11-30).
+  const [consent, setConsent] = useState(undefined);
+  useFocusEffect(useCallback(() => {
+    if (user?.id) hasKodaConsent(user.id).then(setConsent).catch(() => setConsent(false));
+  }, [user?.id]));
+  const agree = async () => {
+    try {
+      await giveKodaConsent(user.id);
+      setConsent(true);
+    } catch (error) {
+      setConsent(false);
+    }
+  };
+
   const scrollToBottom = () => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
 
   const send = async (text) => {
     const content = (text ?? inputText).trim();
-    if (!content || loading) return;
+    if (!content || loading || consent !== true) return;
     setInputText('');
 
     const userMessage = { role: 'user', content, timestamp: new Date().toISOString() };
@@ -201,7 +215,17 @@ function KodaScreenInner({ route, navigation }) {
         }
       />
 
-      {outOfQuestions ? (
+      {consent === false ? (
+        <View style={[styles.outCard, { borderTopColor: colors.border, backgroundColor: colors.bg }]}>
+          <Text style={[GTYPE.bodyStrong, { color: colors.text, textAlign: 'center' }]}>{t('Before you ask Koda')}</Text>
+          <Text style={[GTYPE.caption, { color: colors.textSecondary, textAlign: 'center', marginTop: 4, lineHeight: 18 }]}>
+            {t('Koda’s answers come from Claude, an AI by Anthropic, our AI provider in the United States. To answer you, your messages are sent to Anthropic, with your skin profile if you agreed to share your skin and health details. Anthropic doesn’t use them to train its AI. Koda gives skincare tips, not medical advice.')}
+          </Text>
+          <Pressable onPress={agree} accessibilityRole="button" style={({ pressed }) => [styles.unlock, { opacity: pressed ? 0.85 : 1 }]}>
+            <Text style={{ color: '#FFFFFF', ...GFW('700'), fontSize: 15 }}>{t('I agree')}</Text>
+          </Pressable>
+        </View>
+      ) : outOfQuestions ? (
         <View style={[styles.outCard, { borderTopColor: colors.border, backgroundColor: colors.bg }]}>
           <Text style={[GTYPE.bodyStrong, { color: colors.text, textAlign: 'center' }]}>{t("You've used your {n} free questions this week 🌸", { n: quota.limit || 3 })}</Text>
           <Text style={[GTYPE.caption, { color: colors.textSecondary, textAlign: 'center', marginTop: 4, lineHeight: 18 }]}>

@@ -1,4 +1,5 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
+import { isAdmin } from '../utils/contributions'
 import { View, Text, Pressable, StyleSheet, Modal, ActivityIndicator, ScrollView, useWindowDimensions } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
@@ -17,7 +18,6 @@ import { SPACING, RADIUS } from '../utils/theme'
 import { GTYPE, GFW, LabSection, RulerTicks } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
-const TESTERS = ['djedidilita@gmail.com']
 const STATE_LABEL = { todo: 'To start', started: 'In progress', done: 'Done' }
 const TIER_FILTERS = [{ id: 'all', label: 'All' }, ...TIER_ORDER.map(id => ({ id, label: TIERS[id].name }))]
 
@@ -35,7 +35,9 @@ export default function MySkinJourneyScreen() {
   const [detail, setDetail] = useState(null)
   const [levelsOpen, setLevelsOpen] = useState(false)
   const [box, setBox] = useState(null) // { contents, open } while opening
-  const tester = TESTERS.includes(user?.email)
+  // The team's test button: checked on the server (skynkod_admins), no email in the app (audit 2026-11-30).
+  const [tester, setTester] = useState(false)
+  useEffect(() => { if (user?.id) isAdmin().then(setTester).catch(() => setTester(false)) }, [user?.id])
 
   const load = useCallback(() => {
     if (!user?.id) return

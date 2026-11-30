@@ -4,6 +4,17 @@ import { buildKodaContext } from './koda-context';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
+// Her consent before her messages go to the AI provider (App Store 5.1.2(i),
+// audit 2026-11-30), kept in her account with its date, like Dekod's.
+export const hasKodaConsent = async (userId) => {
+  const { data } = await supabase.from('users').select('consent_koda_at').eq('id', userId).maybeSingle();
+  return !!data?.consent_koda_at;
+};
+export const giveKodaConsent = async (userId) => {
+  const { error } = await supabase.from('users').update({ consent_koda_at: new Date().toISOString() }).eq('id', userId);
+  if (error) throw error;
+};
+
 // Koda runs through our backend, which holds the model key and checks the
 // Supabase session. Only { role, content } is sent; the server cleans the rest.
 export const askKoda = async (userMessage, conversationHistory = [], language = 'en', profile = null) => {
