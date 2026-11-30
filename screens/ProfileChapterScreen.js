@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import { View, Alert, ActivityIndicator } from 'react-native'
 import { Screen, EmptyState } from '../components/ui'
 import { useFocusEffect } from '@react-navigation/native'
@@ -22,6 +22,8 @@ export default function ProfileChapterScreen({ route, navigation }) {
   const { user } = useAuth()
   const chapters = route?.params?.chapters || ['skin']
   const [row, setRow] = useState(null)
+  // One save per tap: a double tap never saves twice nor goes back two screens (audit 2026-11-30).
+  const doneOnce = useRef(false)
   // Offline: a message with a way back, never an endless spinner (audit 2026-11-30).
   const [failed, setFailed] = useState(false)
   const load = useCallback(() => {
@@ -37,20 +39,26 @@ export default function ProfileChapterScreen({ route, navigation }) {
   if (!row) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: LIGHT_COLORS.bg }}><ActivityIndicator color={LIGHT_COLORS.accent} /></View>
 
   const onDone = async (answers, health) => {
-    const ok = await updateUserProfile(user.id, {
-      ...toColumns(answers, health),
-      // She can give the sensitive-info consent in the Safety step.
-      ...(health && !row.consent_health_at ? { consent_health_at: new Date().toISOString() } : {}),
-    })
-    if (!ok) return Alert.alert(t('Error'), t("Couldn't save your answer. Try again."))
-    syncSoon(user.id)
-    // Rekod follows her health answers at once (pregnancy, diagnosis, treatment).
-    // Rekod rebuilds itself; otherwise the basic routine's own picks are chosen again.
-    refreshIfRekod(user.id)
-      .then(done => (done ? true : refreshBasicRoutine(user.id)))
-      .then(changed => { if (changed) syncSmartReminders(user.id) })
-      .catch(error => logError('Routine_profileRefresh', error, {}, 'warn'))
-    navigation.goBack()
+    if (doneOnce.current) return
+    doneOnce.current = true
+    try {
+      const ok = await updateUserProfile(user.id, {
+        ...toColumns(answers, health),
+        // She can give the sensitive-info consent in the Safety step.
+        ...(health && !row.consent_health_at ? { consent_health_at: new Date().toISOString() } : {}),
+      })
+      if (!ok) return Alert.alert(t('Error'), t("Couldn't save your answer. Try again."))
+      syncSoon(user.id)
+      // Rekod follows her health answers at once (pregnancy, diagnosis, treatment).
+      // Rekod rebuilds itself; otherwise the basic routine's own picks are chosen again.
+      refreshIfRekod(user.id)
+        .then(done => (done ? true : refreshBasicRoutine(user.id)))
+        .then(changed => { if (changed) syncSmartReminders(user.id) })
+        .catch(error => logError('Routine_profileRefresh', error, {}, 'warn'))
+      navigation.goBack()
+    } finally {
+      doneOnce.current = false
+    }
   }
 
   return (

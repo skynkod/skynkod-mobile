@@ -59,6 +59,11 @@ function LoginScreenInner({ onLogin, onNew }) {
         setResetStep('newPassword')
         setNotice(t('Choose your new password.'))
       })
+      .catch(sessionError => {
+        logError('LoginScreen_resetLinkSession', sessionError, {}, 'warn')
+        setMode('reset')
+        setError(t('This link has expired. Please ask for a new one.'))
+      })
   }, [recoveryUrl])
 
   // Step 1: Supabase emails a link that opens this app.

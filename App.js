@@ -401,6 +401,9 @@ function AppContent() {
   // The account was deleted on the server (under 18 at sign-up), or she left
   // the journey: back to the start of the journey.
   const handleAccountGone = async () => {
+    // Nobody was signed in on this phone (a password reset signs its short session out):
+    // stay on the sign-in screen (audit 2026-11-30).
+    if (!(await AsyncStorage.getItem('skynkod_user').catch(() => null))) return
     setJourneyKey(k => k + 1)
     setShowLogin(false)
     await AsyncStorage.removeItem('skynkod_user').catch(() => {})

@@ -88,6 +88,18 @@ export default function RoutineBuilderScreen({ navigation, route }) {
       return
     }
     const match = productMatch(picked.product, profile)
+    // Puts the picked product in its slot.
+    const place = () => setSlots(prev => {
+      if (prev.some(slot => slot.uid === picked.uid)) {
+        return prev.map(slot => (slot.uid === picked.uid ? { ...slot, product: picked.product, days: suggestedDays(picked.product, period, picked.stepKey, prev) } : slot))
+      }
+      // New slot goes after the others of its kind, in routine order.
+      const next = [...prev, { uid: picked.uid, key: picked.stepKey, product: picked.product, days: suggestedDays(picked.product, period, picked.stepKey, prev) }]
+      return next
+        .map((slot, i) => ({ slot, i }))
+        .sort((a, b) => STEP_ORDER.indexOf(a.slot.key) - STEP_ORDER.indexOf(b.slot.key) || a.i - b.i)
+        .map(({ slot }) => slot)
+    })
     if (match.avoid.length) {
       // Something the user must not use (allergy, pregnancy...): explain why.
       const first = match.avoid[0]
@@ -95,19 +107,22 @@ export default function RoutineBuilderScreen({ navigation, route }) {
         t('Not recommended for you'),
         `${t(first.text)}.\n\n${t(first.detail || '')}`,
         [
-          { text: t('Keep anyway'), style: 'destructive' },
+          { text: t('Keep anyway'), style: 'destructive', onPress: place },
           { text: t('Choose another'), style: 'cancel', onPress: () => pick(picked.stepKey, picked.uid) },
         ]
       )
+      // Not in the routine until she says "Keep anyway" (audit 2026-11-30).
+      return
     } else if (match.triggered.length) {
       Alert.alert(
         t('Not for your skin'),
         `${t(match.triggered[0].text)}.\n\n${t(match.triggered[0].detail)}`,
         [
-          { text: t('Keep anyway'), style: 'destructive' },
+          { text: t('Keep anyway'), style: 'destructive', onPress: place },
           { text: t('Choose another'), style: 'cancel', onPress: () => pick(picked.stepKey, picked.uid) },
         ]
       )
+      return
     } else if (match.tone === 'warning') {
       const first = match.triggers.find(tr => tr.level === 'patch') || match.care[0]
       Alert.alert(
@@ -144,17 +159,7 @@ export default function RoutineBuilderScreen({ navigation, route }) {
         })
         .catch(error => logError('RoutineBuilder_newActive', error, {}, 'warn'))
     }
-    setSlots(prev => {
-      if (prev.some(slot => slot.uid === picked.uid)) {
-        return prev.map(slot => (slot.uid === picked.uid ? { ...slot, product: picked.product, days: suggestedDays(picked.product, period, picked.stepKey, prev) } : slot))
-      }
-      // New slot goes after the others of its kind, in routine order.
-      const next = [...prev, { uid: picked.uid, key: picked.stepKey, product: picked.product, days: suggestedDays(picked.product, period, picked.stepKey, prev) }]
-      return next
-        .map((slot, i) => ({ slot, i }))
-        .sort((a, b) => STEP_ORDER.indexOf(a.slot.key) - STEP_ORDER.indexOf(b.slot.key) || a.i - b.i)
-        .map(({ slot }) => slot)
-    })
+    place()
   }, [route?.params?.picked])
 
   useEffect(() => {

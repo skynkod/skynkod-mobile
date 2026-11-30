@@ -155,6 +155,8 @@ export default function TodayScreen({ navigation, route }) {
   }, [user?.id]))
   const dismissReacting = () => {
     setReactDismissed(true)
+    // The "reacting" sent by Life modes is used up: the card doesn't come back tomorrow (audit 2026-11-30).
+    if (route?.params?.reacting) navigation.setParams({ reacting: undefined })
     AsyncStorage.setItem(`react_dismissed_${user.id}`, new Date().toDateString()).catch(() => {})
     if (spacing?.kind === 'offer') onSpacing('dismiss')
   }

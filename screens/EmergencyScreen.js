@@ -58,9 +58,10 @@ export default function EmergencyScreen({ navigation, route }) {
     }
   }, [route?.params?.openedAt])
 
-  // The products she owns, for "which product is new?".
+  // The products she owns, for "which product is new?": read again each time the
+  // quiz opens, so a product added since shows (audit 2026-11-30).
   useEffect(() => {
-    if (stage !== 'quiz' || owned || !user?.id) return
+    if (stage !== 'quiz' || !user?.id) return
     getMyProducts(user.id).then(rows => setOwned(rows.filter(r => r.status === 'owned' && r.product_id))).catch(() => setOwned([]))
   }, [stage, user?.id])
 

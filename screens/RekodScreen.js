@@ -116,6 +116,8 @@ export default function RekodScreen({ navigation }) {
   const premium = usePremium()
   const profile = useSkinProfile(user?.id)
   const [plan, setPlan] = useState(undefined)
+  // A network error never looks like "no Rekod yet" (audit 2026-11-30): it would offer the quiz and restart her plan.
+  const [loadFailed, setLoadFailed] = useState(false)
   const [routine, setRoutine] = useState(null)
   const [answers, setAnswers] = useState({})
   const [step, setStep] = useState('intro') // intro | sensitive | experience | priority | preview
@@ -294,7 +296,7 @@ export default function RekodScreen({ navigation }) {
       }
     } catch (error) {
       await logError('Rekod_load', error, {}, 'warn')
-      setPlan(null)
+      setLoadFailed(true)
     }
   }, [user?.id])
   useFocusEffect(useCallback(() => { load() }, [load]))
@@ -437,6 +439,16 @@ export default function RekodScreen({ navigation }) {
     { text: 'Leave', style: 'destructive', onPress: () => leaveThen(() => setStep('intro')) },
   ])
 
+  if (plan === undefined && loadFailed) return (
+    <View style={{ flex: 1, backgroundColor: C.solid || C.bg, alignItems: 'center', justifyContent: 'center', gap: SPACING.md, padding: SPACING.xl }}>
+      <PageBackdrop />
+      <Text style={[GTYPE.bodyStrong, { color: C.text, textAlign: 'center' }]}>Couldn’t load your Rekod</Text>
+      <Text style={[GTYPE.caption, { color: C.muted, textAlign: 'center' }]}>Check your connection and try again.</Text>
+      <Pressable onPress={() => { setLoadFailed(false); load() }} hitSlop={10} accessibilityRole="button">
+        <Text style={[GTYPE.bodyStrong, { color: C.primary }]}>Try again</Text>
+      </Pressable>
+    </View>
+  )
   if (plan === undefined) return <Loading />
 
   // ---------- The programme is over: did it work, then what next ----------

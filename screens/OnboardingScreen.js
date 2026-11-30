@@ -1329,7 +1329,7 @@ const PENDING_KEY = 'skynkod_pending_signup'
 const CONFIRM_MSG = 'Check your inbox to confirm your email, then sign in here.'
 
 const Account = () => {
-  const { F, nm, go, onSignedIn, P, answersOf, health, terms, pending } = useOb()
+  const { F, nm, go, onSignedIn, onHaveAccount, P, answersOf, health, terms, pending } = useOb()
   const t = useType()
   const [mine, setMine] = useState(!!pending) // she already has an account
   const [email, setEmail] = useState(pending?.email || '')
@@ -1424,6 +1424,18 @@ const Account = () => {
             <Text onPress={resent ? undefined : resend} style={[F.m, { fontSize: 13, color: resent ? C.mute : C.mauve2, marginTop: 8, textDecorationLine: resent ? 'none' : 'underline' }]}>
               {resent ? 'Email sent again.' : 'Send the email again'}
             </Text>
+          ) : null}
+          {/* Never a dead end while waiting for the email (audit 2026-11-30): a forgotten
+              password goes to the sign-in screen, and she can start over. */}
+          {mine ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
+              {onHaveAccount ? (
+                <Text onPress={() => onHaveAccount()} accessibilityRole="button" style={[F.m, { fontSize: 13, color: C.mauve2 }]}>Forgot your password?</Text>
+              ) : <View />}
+              {pending ? (
+                <Text onPress={async () => { await AsyncStorage.removeItem(PENDING_KEY).catch(() => {}); go('welcome', {}, { push: false }) }} accessibilityRole="button" style={[F.m, { fontSize: 13, color: C.mute }]}>Start over</Text>
+              ) : null}
+            </View>
           ) : null}
         </Rise>
         <Btn title={busy ? '…' : mine ? 'Sign in and see my results' : 'Save my profile'} onPress={submit} disabled={busy} style={{ marginTop: 14 }} />
@@ -1861,7 +1873,16 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
     case 'age': content = (
       <RowPick z="skin" q="How old are you?" h="Your skin changes over the years: we adapt your routine to your age." opts={AGES.map(t => ({ t }))}
         onDone={(o, i) => { say(AGE_SAY[i]); set({ age: i }); go(i >= 3 && P.sex !== 'man' && health ? 'meno' : 'wash') }}
-        below={<UnderAge onConfirm={() => { setMinor(true); if (userId) deleteAccount().catch(error => logError('Onboarding_minorDelete', error, {}, 'warn')) }} />} />
+        below={<UnderAge onConfirm={() => {
+          setMinor(true)
+          // deleteAccount answers { success } and never throws: a failure is said, never silent (audit 2026-11-30).
+          if (userId) deleteAccount().then(res => {
+            if (res?.success === false) {
+              logError('Onboarding_minorDelete', new Error(res.error || 'delete failed'), {}, 'warn')
+              Alert.alert('Couldn’t delete the account', 'Check your connection and try again, or write to us from skynkod.com.')
+            }
+          }).catch(error => logError('Onboarding_minorDelete', error, {}, 'warn'))
+        }} />} />
     ); break
     case 'meno': content = <RowPick z="skin" q="Where are you with menopause?" h="It changes the skin a lot: drier, thinner, less firm. We adapt your care." opts={MENO} onDone={o => { set({ meno: o.v }); go('wash') }} />; break
     case 'wash': content = <PhotoPick z="skin" q="2 hours after washing, your skin…" h="Think of a normal day." opts={WASH} one onDone={o => { set({ feel: o.v, shine: SHINE_OF[o.v] }); go('pores') }} />; break

@@ -38,7 +38,8 @@ export default function ProductPickerScreen({ navigation, route }) {
       .then(setPicks)
       .catch(error => logError('ProductPicker_picks', error, { stepKey }, 'warn'))
       .finally(() => setLoading(false))
-  }, [stepKey])
+    // Every opening starts with an empty search, even for the same step (audit 2026-11-30).
+  }, [stepKey, route?.params])
 
   useEffect(() => {
     const q = query.trim()

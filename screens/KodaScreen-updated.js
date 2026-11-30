@@ -75,6 +75,12 @@ function KodaScreenInner({ route, navigation }) {
     };
   }, [user?.id]);
 
+  // Discreet mode deletes the saved conversation: on each visit, nothing of it
+  // stays on screen or goes to Koda as context (audit 2026-11-30).
+  useFocusEffect(useCallback(() => {
+    if (user?.id) isDiscreet(user.id).then(d => { if (d) setMessages([intro(t)]); }).catch(() => {});
+  }, [user?.id]));
+
   const scrollToBottom = () => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
 
   const send = async (text) => {

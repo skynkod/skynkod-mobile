@@ -38,7 +38,8 @@ function RoutinesScreenInner({ route, navigation }) {
   const [savedRoutines, setSavedRoutines] = useState([]);
   // During Rekod, changes are made in Rekod, where they're kept (integration audit, 2026-10-25).
   const [inRekod, setInRekod] = useState(false);
-  useEffect(() => { if (user?.id) getRekodPlan(user.id).then(p => setInRekod(!!p)).catch(() => {}); }, [user?.id]);
+  // Re-read on each visit: starting or leaving Rekod elsewhere is seen at once (audit 2026-11-30).
+  useFocusEffect(useCallback(() => { if (user?.id) getRekodPlan(user.id).then(p => setInRekod(!!p)).catch(() => {}); }, [user?.id]));
   const [skinType, setSkinType] = useState(null);
   const [done, setDone] = useState({});
   const [loading, setLoading] = useState(true);
@@ -47,9 +48,10 @@ function RoutinesScreenInner({ route, navigation }) {
   const [productsById, setProductsById] = useState({});
   const expectations = useExpectations(user?.id, Object.keys(productsById));
 
+  // Every opening with a tab switches to it, even the same one as last time.
   useEffect(() => {
     if (route?.params?.tab) setTab(route.params.tab);
-  }, [route?.params?.tab]);
+  }, [route?.params]);
 
   useFocusEffect(
     useCallback(() => {
