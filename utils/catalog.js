@@ -86,7 +86,7 @@ export const lookupBarcode = async (barcode) => {
     if (!response.ok || !data.product) return { error: data.error || `HTTP ${response.status}` }
     // A hidden (body care) product is treated as not in the catalogue yet.
     if (isHiddenCategory(data.product.category)) return { notFound: true, brandHint: data.product.brand || null }
-    return { pending: !!data.pending }
+    return { product: data.product }
   } catch (error) {
     return { error: error.message }
   }
@@ -163,7 +163,8 @@ export const linkBarcode = async (barcode, productId) => {
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) return { error: data.error || `HTTP ${response.status}` }
-    return { product: data.product }
+    // The link is checked by the team before it reaches everyone's scanner.
+    return { pending: !!data.pending }
   } catch (error) {
     return { error: error.message }
   }
