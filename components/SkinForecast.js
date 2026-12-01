@@ -30,7 +30,7 @@ export default function SkinForecast({ forecast, now, season, signals = [], onEn
     return (
       <View style={[styles.card, { ...glassCard(colors), borderColor: colors.border }, style]}>
         <View style={styles.nowRow}>
-          <GlossyIcon name="forecast" size={44} />
+          <View style={[styles.sunBubble, { backgroundColor: colors.primarySoft, width: 48, height: 48 }]}><FeatureIcon name="partly-sunny-outline" size={26} color={colors.primary} /></View>
           <View style={{ flex: 1 }}>
             <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('See your local skin weather')}</Text>
             <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 2, lineHeight: 18 }]}>{t('UV, dry air and heat today, with what your skin will need.')}</Text>
@@ -57,7 +57,7 @@ export default function SkinForecast({ forecast, now, season, signals = [], onEn
       {/* The weather right now, and the season */}
       <View style={styles.nowRow}>
         {/* The skin weather's own glossy icon, whatever the sky (Lita, 2026-11-06); the sky is in the words. */}
-        <GlossyIcon name="forecast" size={50} />
+        <View style={[styles.sunBubble, { backgroundColor: colors.primarySoft, width: 52, height: 52 }]}><FeatureIcon name="partly-sunny-outline" size={28} color={colors.primary} /></View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.temp, { color: colors.text }]}>{now ? now.temp : forecast.tiles[0].temp}°</Text>
           <Text style={[GTYPE.caption, { color: colors.primary }]} numberOfLines={1}>
@@ -84,6 +84,7 @@ export default function SkinForecast({ forecast, now, season, signals = [], onEn
 }
 
 const styles = StyleSheet.create({
+  sunBubble: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.lg, padding: SPACING.lg },
   nowRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   temp: { fontSize: 26, ...GFW('600'), letterSpacing: -0.5 },

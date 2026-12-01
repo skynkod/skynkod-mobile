@@ -8,6 +8,7 @@ import { useTheme } from '../utils/ThemeContext'
 // Rekod and Koda use their official logos, Dekod the scan circle of the
 // bottom bar. Any other name is a plain Ionicons name.
 const KODA = require('../assets/images/koda-logo.png')
+// Suns are thin mauve line icons, never the glossy pink sun: that one looks like Koda (Lita, 2026-12-02).
 
 export const FEATURE_ICONS = {
   rekod: 'rekod',
@@ -50,8 +51,8 @@ const GLOSSY_OF = {
   home: 'home', 'home-outline': 'home', 'scan-circle': 'dekod', 'scan-circle-outline': 'dekod', add: 'plus',
   'scan-outline': 'scan', 'barcode-outline': 'scan', 'book-outline': 'journal', 'water-outline': 'routines', 'trending-up-outline': 'progress',
   'flask-outline': 'products', 'library-outline': 'learn', 'person-outline': 'profile', 'search-outline': 'search',
-  'partly-sunny-outline': 'forecast', 'layers-outline': 'layering', 'medkit-outline': 'sos', 'heart-outline': 'modes',
-  'document-text-outline': 'report', 'ribbon-outline': 'journey', koda: 'koda', 'person-circle-outline': 'skyn-profile', 'camera-outline': 'photos', 'git-commit-outline': 'timeline', 'wallet-outline': 'budget', 'help-circle-outline': 'quiz', 'notifications-outline': 'notifications', 'diamond-outline': 'premium', 'settings-outline': 'settings', 'information-circle-outline': 'about', 'sunny-outline': 'sun', 'moon-outline': 'moon', 'leaf-outline': 'leaf', 'shield-checkmark-outline': 'shield',
+  'layers-outline': 'layering', 'medkit-outline': 'sos', 'heart-outline': 'modes',
+  'document-text-outline': 'report', 'ribbon-outline': 'journey', koda: 'koda', 'person-circle-outline': 'skyn-profile', 'camera-outline': 'photos', 'git-commit-outline': 'timeline', 'wallet-outline': 'budget', 'help-circle-outline': 'quiz', 'notifications-outline': 'notifications', 'diamond-outline': 'premium', 'settings-outline': 'settings', 'information-circle-outline': 'about', 'moon-outline': 'moon', 'leaf-outline': 'leaf', 'shield-checkmark-outline': 'shield',
 }
 
 // `dimmed`: an inactive tab, only faded.

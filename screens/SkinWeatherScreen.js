@@ -58,7 +58,7 @@ export default function SkinWeatherScreen({ navigation }) {
     return (
       <Screen back title={t('Skin weather')}>
         <View style={[styles.card, { ...glassCard(colors), borderColor: colors.border }]}>
-          <GlossyIcon name="forecast" size={48} />
+          <View style={[styles.sunBubble, { backgroundColor: colors.primarySoft, width: 52, height: 52 }]}><FeatureIcon name="partly-sunny-outline" size={28} color={colors.primary} /></View>
           <Text style={[GTYPE.body, { color: colors.text, marginTop: SPACING.sm, lineHeight: 21 }]}>{t('Turn on your location to see the weather where you are and what your skin needs today.')}</Text>
           <Pressable onPress={enableLocation} style={[styles.button, { backgroundColor: colors.primary, overflow: 'hidden' }]}><GlossyFill />
             <Ionicons name="location-outline" size={16} color={colors.onPrimary} />
@@ -86,7 +86,7 @@ export default function SkinWeatherScreen({ navigation }) {
       {now || today ? (
         <View style={[styles.card, { ...glassCard(colors), borderColor: colors.border }]}>
           <View style={styles.nowRow}>
-            <GlossyIcon name="forecast" size={56} />
+            <View style={[styles.sunBubble, { backgroundColor: colors.primarySoft, width: 60, height: 60 }]}><FeatureIcon name="partly-sunny-outline" size={32} color={colors.primary} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.temp, { color: colors.text }]}>{now ? now.temp : Math.round(today.tempMax)}°</Text>
               <Text style={[GTYPE.caption, { color: colors.primary }]}>{t(SKY_LABEL[kind])}</Text>
@@ -151,6 +151,7 @@ export default function SkinWeatherScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  sunBubble: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   card: { borderWidth: 1, borderRadius: RADIUS.lg ?? 20, padding: SPACING.lg, marginTop: SPACING.md },
   nowRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   temp: { fontSize: 40, ...GFW('700'), letterSpacing: -1 },
