@@ -1,3 +1,4 @@
+import { loadMemories } from './koda-tools'
 import { getUserProfile } from './supabase'
 import { getUserRoutines } from './routines-service'
 import { getMyProducts } from './catalog'
@@ -138,6 +139,8 @@ export const buildKodaContext = async (userId) => {
     considerStopping: considerStopping.length ? considerStopping : null,
     sleep: healthOk && nights.length ? { nights: nights.length, averageHours: Math.round((nights.reduce((a, e) => a + Number(e.sleep_hours), 0) / nights.length) * 10) / 10, shortNights: nights.filter(e => Number(e.sleep_hours) < 6 || e.sleep_quality === 'bad').length } : null,
     travelling: !!away,
+    // What Koda remembers from earlier chats (Lita, 2026-12-01): health ones only with her consent.
+    memories: await loadMemories(userId, healthOk),
     dekod: dekod?.[0] ? {
       date: String(dekod[0].created_at).slice(0, 10),
       points: Object.fromEntries(Object.entries(dekod[0].result?.points || {}).map(([k, v]) => [k, typeof v?.score === 'number' ? `${v.score}/10` : v?.level || 'not read'])),

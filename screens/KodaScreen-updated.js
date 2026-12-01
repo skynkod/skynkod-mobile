@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { syncSoon } from '../utils/journey';
 import { useFocusEffect } from '@react-navigation/native';
-import { View, Text, StyleSheet, TextInput, FlatList, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, FlatList, Pressable, ActivityIndicator, Platform, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { KodaFace } from '../components/Koda';
+import { applyRoutineProposal } from '../utils/koda-tools';
+import * as WebBrowser from 'expo-web-browser';
 import { askKoda, generateKodaIntroduction, getKodaQuota, hasKodaConsent, giveKodaConsent } from '../utils/koda-ai';
 import { getSituation } from '../utils/emergency-plans';
 import { useLanguage } from '../utils/LanguageContext';
@@ -92,6 +94,24 @@ function KodaScreenInner({ route, navigation }) {
       setConsent(true);
     } catch (error) {
       setConsent(false);
+      Alert.alert(t('Error'), t('Check your connection and try again.')); // no more silent failure offline (bug hunt 2026-12-01)
+    }
+  };
+
+  // Koda's routine proposals (Lita, 2026-12-01): applied only on her tap.
+  const markProposal = (message, proposal, status) => setMessages(prev => prev.map(m => (m === message
+    ? { ...m, proposals: m.proposals.map(x => (x.id === proposal.id ? { ...x, status } : x)) } : m)));
+  const confirmProposal = async (message, proposal) => {
+    try {
+      const res = await applyRoutineProposal(user.id, proposal);
+      if (res.rekod) {
+        markProposal(message, proposal, 'Your Rekod routine is changed from Rekod: choose the step there.');
+        navigation.navigate('Rekod');
+        return;
+      }
+      markProposal(message, proposal, res.already ? 'Already in your routine.' : res.notThere ? 'It wasn’t in that routine.' : proposal.action === 'add' ? 'Added to your routine.' : 'Removed from your routine.');
+    } catch (error) {
+      Alert.alert(t('Error'), t('Check your connection and try again.'));
     }
   };
 
@@ -171,6 +191,37 @@ function KodaScreenInner({ route, navigation }) {
               </Text>
             </Pressable>
           ) : null}
+          {/* The web pages Koda read for this answer (Lita, 2026-12-01) */}
+          {!isUser && item.sources?.length ? (
+            <View style={{ marginTop: 8, gap: 2 }}>
+              <Text style={[GTYPE.caption, { color: colors.muted, ...GFW('700') }]}>{t('Sources')}</Text>
+              {item.sources.map(src => (
+                <Text key={src.url} onPress={() => (/^https:\/\//i.test(src.url || '') ? WebBrowser.openBrowserAsync(src.url).catch(() => {}) : null)} numberOfLines={1} style={[GTYPE.caption, { color: colors.primary }]}>{src.title}</Text>
+              ))}
+            </View>
+          ) : null}
+          {/* A routine change Koda proposed: nothing happens until she confirms */}
+          {!isUser && item.proposals?.length ? item.proposals.map(pr => (
+            <View key={pr.id} style={[styles.proposal, { backgroundColor: colors.primarySoft }]}>
+              <Text style={[GTYPE.caption, { color: colors.text, ...GFW('700') }]}>
+                {pr.action === 'add'
+                  ? t('Add {product} to your {period} routine?', { product: `${pr.product.brand} ${pr.product.name}`, period: t(pr.period === 'morning' ? 'morning' : 'evening') })
+                  : t('Remove {product} from your {period} routine?', { product: `${pr.product.brand} ${pr.product.name}`, period: t(pr.period === 'morning' ? 'morning' : 'evening') })}
+              </Text>
+              {pr.status ? (
+                <Text style={[GTYPE.caption, { color: colors.muted, marginTop: 4 }]}>{t(pr.status)}</Text>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <Pressable onPress={() => confirmProposal(item, pr)} style={[styles.proposalBtn, { backgroundColor: colors.primary }]} accessibilityRole="button">
+                    <Text style={[GTYPE.caption, { color: colors.onPrimary, ...GFW('700') }]}>{t('Confirm')}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => markProposal(item, pr, 'Not changed.')} style={[styles.proposalBtn, { borderColor: colors.border, borderWidth: 1 }]} accessibilityRole="button">
+                    <Text style={[GTYPE.caption, { color: colors.text, ...GFW('700') }]}>{t('No, thanks')}</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          )) : null}
           <Text style={[styles.time, { color: isUser ? colors.onPrimary : colors.muted }]}>
             {new Date(item.timestamp || item.created_at || Date.now()).toLocaleTimeString(language === 'fr' ? 'fr-FR' : [], { hour: '2-digit', minute: '2-digit' })}
           </Text>
@@ -219,7 +270,7 @@ function KodaScreenInner({ route, navigation }) {
         <View style={[styles.outCard, { borderTopColor: colors.border, backgroundColor: colors.bg }]}>
           <Text style={[GTYPE.bodyStrong, { color: colors.text, textAlign: 'center' }]}>{t('Before you ask Koda')}</Text>
           <Text style={[GTYPE.caption, { color: colors.textSecondary, textAlign: 'center', marginTop: 4, lineHeight: 18 }]}>
-            {t('Koda’s answers come from Claude, an AI by Anthropic, our AI provider in the United States. To answer you, your messages are sent to Anthropic, with your skin profile if you agreed to share your skin and health details. Anthropic doesn’t use them to train its AI. Koda gives skincare tips, not medical advice.')}
+            {t('Koda’s answers come from Claude, an AI by Anthropic, our AI provider in the United States. To answer you, your messages are sent to Anthropic with your skin profile, your routine and the names of your products, and, if you agreed to share your health details, your journal and your sleep. Koda can search the web for you, and remembers what matters for your skin (you see and delete it in Privacy). Anthropic doesn’t use any of it to train its AI. Koda gives skincare tips, not medical advice.')}
           </Text>
           <Pressable onPress={agree} accessibilityRole="button" style={({ pressed }) => [styles.unlock, { opacity: pressed ? 0.85 : 1 }]}>
             <Text style={{ color: '#FFFFFF', ...GFW('700'), fontSize: 15 }}>{t('I agree')}</Text>
@@ -276,6 +327,8 @@ function KodaScreenInner({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  proposal: { marginTop: 10, borderRadius: 14, padding: 10 },
+  proposalBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 36, justifyContent: 'center' },
   list: { paddingHorizontal: SPACING.xl, paddingBottom: SPACING.lg, gap: SPACING.md },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING.sm },
   quotaLine: { fontSize: 12, textAlign: 'center', paddingHorizontal: SPACING.xl, paddingTop: SPACING.sm },
