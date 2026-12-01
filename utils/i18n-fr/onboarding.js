@@ -418,6 +418,9 @@ export default {
   // Security audit 2026-12-02: 10 characters, letters and numbers.
   'Password must be at least 10 characters, with letters and numbers.': 'Le mot de passe doit faire au moins 10 caractères, avec des lettres et des chiffres.',
   'At least 10 characters, letters and numbers': 'Au moins 10 caractères, lettres et chiffres',
+  // Cloudflare Turnstile (security audit 2026-12-02).
+  'Quick security check…': 'Petite vérification de sécurité…',
+  'Tap the box to confirm you’re not a robot.': 'Touche la case pour confirmer que tu n’es pas un robot.',
   'Sign-in failed. Please try again.': 'La connexion a échoué. Réessaie.',
   'you@example.com': 'toi@exemple.com',
 

@@ -10,12 +10,15 @@ import { SPACING, TYPE } from '../utils/theme'
 import { GlossyScope, GTYPE, GFW } from '../components/glossy'
 import { readAuthParams, socialProviders, signInWithGoogle, signInWithApple } from '../utils/social-auth'
 import { PASSWORD_RULE, PASSWORD_HINT, passwordOk } from '../utils/password-rules'
+import { useHumanCheck } from '../components/HumanCheck'
 
 const LOGO = require('../assets/images/skynkod-logo.png')
 
 function LoginScreenInner({ onLogin, onNew }) {
   const colors = useColors()
   const t = useT()
+  // Cloudflare Turnstile before every sign-in, sign-up and reset email (security audit 2026-12-02).
+  const { humanCheck, humanCheckView } = useHumanCheck()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -76,8 +79,10 @@ function LoginScreenInner({ onLogin, onNew }) {
 
     setLoading(true)
     try {
+      const captchaToken = await humanCheck()
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
         redirectTo: Linking.createURL('reset-password'),
+        ...(captchaToken ? { captchaToken } : {}),
       })
       if (resetError) throw resetError
       setResetStep('sent')
@@ -139,14 +144,14 @@ function LoginScreenInner({ onLogin, onNew }) {
     setLoading(true)
     try {
       if (isSignUp) {
-        const result = await signUp(cleanEmail, password)
+        const result = await signUp(cleanEmail, password, await humanCheck())
         if (!result.success) throw new Error(result.error)
 
         Alert.alert(t('Account created'), t('Check your inbox to confirm your email, then sign in.'))
         setMode('signin')
         setPassword('')
       } else {
-        const result = await signIn(cleanEmail, password)
+        const result = await signIn(cleanEmail, password, await humanCheck())
         if (!result.success) throw new Error(result.error)
         await onLogin(cleanEmail, result.user.id)
       }
@@ -160,6 +165,7 @@ function LoginScreenInner({ onLogin, onNew }) {
 
   return (
     <Screen keyboard contentStyle={styles.content}>
+      {humanCheckView}
       <View style={styles.hero}>
         <Text style={[GTYPE.heading, { color: colors.textSecondary, ...GFW('600') }]}>{t('Welcome to')}</Text>
         <Image source={LOGO} resizeMode="contain" style={styles.logo} accessibilityLabel="Skynkod" />

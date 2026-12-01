@@ -13,6 +13,7 @@ import { socialProviders, signInWithGoogle, signInWithApple } from '../utils/soc
 import { requestNotificationPermissions, DEFAULT_TIMES } from '../utils/notifications'
 import { startBasicRoutine } from '../utils/rekod'
 import { PASSWORD_RULE, passwordOk } from '../utils/password-rules'
+import { useHumanCheck } from '../components/HumanCheck'
 import { deleteAccount } from '../utils/account'
 import { articlesIn } from '../utils/encyclopedia'
 import ArticleBody from '../components/ArticleBody'
@@ -1343,6 +1344,8 @@ const Account = () => {
   const [busy, setBusy] = useState(false)
   const [resent, setResent] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  // Cloudflare Turnstile before signing up, signing in or sending the email again (security audit 2026-12-02).
+  const { humanCheck, humanCheckView } = useHumanCheck()
   // Google / Apple in one tap, once switched on in Supabase (Lita, 2026-11-09).
   const [social, setSocial] = useState({ google: false, apple: false })
   useEffect(() => { socialProviders().then(setSocial) }, [])
@@ -1364,7 +1367,8 @@ const Account = () => {
   }
   const unconfirmed = error === CONFIRM_MSG || error === 'Email not confirmed'
   const resend = async () => {
-    const { error: resendError } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase() })
+    const captchaToken = await humanCheck()
+    const { error: resendError } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase(), ...(captchaToken ? { options: { captchaToken } } : {}) })
     if (resendError) return setError(resendError.message)
     setResent(true)
   }
@@ -1376,7 +1380,8 @@ const Account = () => {
     if (mine && !password) return setError('Please enter your password.')
     setBusy(true)
     try {
-      const result = mine ? await signIn(clean, password) : await signUp(clean, password)
+      const captchaToken = await humanCheck()
+      const result = mine ? await signIn(clean, password, captchaToken) : await signUp(clean, password, captchaToken)
       if (!result.success) throw new Error(result.error)
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.user) {
@@ -1400,6 +1405,7 @@ const Account = () => {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <Page>
         <Bar noBack />
+        {humanCheckView}
         {/* The last step, in the glossy universe (Lita's choice, 2026-11-09): the welcome
             orb, glass fields with icons, the button right under them, then Apple / Google. */}
         <Rise style={{ alignItems: 'center' }}>

@@ -28,9 +28,10 @@ AppState.addEventListener('change', state => {
 })
 
 // ============ AUTH ============
-export async function signUp(email, password) {
+// captchaToken: Cloudflare Turnstile's one-time token (components/HumanCheck.js, security audit 2026-12-02).
+export async function signUp(email, password, captchaToken = null) {
   try {
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    const { data, error } = await supabase.auth.signUp({ email, password, ...(captchaToken ? { options: { captchaToken } } : {}) })
     if (error) return { success: false, error: error.message }
     return { success: true, user: data.user }
   } catch (error) {
@@ -38,9 +39,9 @@ export async function signUp(email, password) {
   }
 }
 
-export async function signIn(email, password) {
+export async function signIn(email, password, captchaToken = null) {
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password, ...(captchaToken ? { options: { captchaToken } } : {}) })
     if (error) return { success: false, error: error.message }
     return { success: true, user: data.user }
   } catch (error) {
