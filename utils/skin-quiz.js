@@ -219,6 +219,8 @@ export const engineProfile = (row) => {
     prefs: (sp.prefs || []).filter(x => x !== 'None'),
     meds,
     fragile,
+    // Whether she shared her health answers (pregnancy, treatments): Rekod reminds her when it can't know (safety tests 2026-11-30).
+    healthKnown: !!row?.consent_health_at,
     // Her prescribed creams with her times, each one a "Your treatment" step.
     rx: row?.consent_health_at ? rxList({ meds, rxPlan: sp.rxPlan || {}, medsOther: sp.medsOther || '' }) : [],
     // Antibiotics by mouth make the skin burn faster (rulebook X6).

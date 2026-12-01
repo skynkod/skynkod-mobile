@@ -22,7 +22,9 @@ import { currentSkinState, isReactiveState, stateLabel } from '../utils/skin-sta
 import SkinStateChips from '../components/SkinStateChips'
 import { logStep, syncTodayTicks, localDay, getDayProgress } from '../utils/routine-log'
 import { MOODS, MOOD_MESSAGES, saveDay, saveSleep, SLEEP_QUALITY, SLEEP_HOURS } from '../utils/journal-day'
-import { tipOfTheMoment } from '../utils/daily-tips'
+import { tipOfTheMoment, isShortNight, shortNightTips } from '../utils/daily-tips'
+import GoodNight from '../components/GoodNight'
+import SleepAsk from '../components/SleepAsk'
 import { productMatch } from '../utils/ingredients-guide'
 import { getRekodPlan, NIGHTS, nightInfo, goalsTitle, weekOf, planWeeks, rekodKey, refreshRekodRoutine, patternFromRoutine } from '../utils/rekod'
 import { getWeatherNow, getForecastWeather } from '../utils/skin-weather'
@@ -110,6 +112,10 @@ export default function TodayScreen({ navigation, route }) {
   const [routines, setRoutines] = useState({ morning: null, evening: null })
   const [done, setDone] = useState({ morning: {}, evening: {} })
   const [entry, setEntry] = useState(null)
+  // Today's entry has loaded (the morning sleep question waits for it).
+  const [entryLoaded, setEntryLoaded] = useState(false)
+  // The morning sleep question, once a day (Lita, 2026-12-01).
+  const [sleepAskOpen, setSleepAskOpen] = useState(false)
   const [streak, setStreak] = useState(0)
   const [plan, setPlan] = useState(null)
   const [open, setOpen] = useState(null) // 'morning' | 'evening'
@@ -120,7 +126,8 @@ export default function TodayScreen({ navigation, route }) {
   // Closed with the cross: it stays closed for this trip (or this return home),
   // even after the app restarts. A new trip, or coming back, shows it again.
   const [envClosedSig, setEnvClosedSig] = useState(null)
-  const envSig = environment ? `${environment.kind}:${(environment.labels || []).join(',')}` : null
+  // "Back home" is shown on the first day back: closing it counts for that day only (bug hunt 2026-12-01).
+  const envSig = environment ? `${environment.kind}:${environment.kind === 'back' ? skinDay().toDateString() : (environment.labels || []).join(',')}` : null
   const envClosed = !!envSig && envClosedSig === envSig
   useEffect(() => {
     if (user?.id) AsyncStorage.getItem(`env_closed_${user.id}`).then(setEnvClosedSig).catch(() => {})
@@ -153,13 +160,13 @@ export default function TodayScreen({ navigation, route }) {
   // "Not now" on the reacting card: hidden for the rest of the day.
   const [reactDismissed, setReactDismissed] = useState(false)
   useFocusEffect(useCallback(() => {
-    if (user?.id) AsyncStorage.getItem(`react_dismissed_${user.id}`).then(d => setReactDismissed(d === new Date().toDateString())).catch(() => {})
+    if (user?.id) AsyncStorage.getItem(`react_dismissed_${user.id}`).then(d => setReactDismissed(d === skinDay().toDateString())).catch(() => {})
   }, [user?.id]))
   const dismissReacting = () => {
     setReactDismissed(true)
     // The "reacting" sent by Life modes is used up: the card doesn't come back tomorrow (audit 2026-11-30).
     if (route?.params?.reacting) navigation.setParams({ reacting: undefined })
-    AsyncStorage.setItem(`react_dismissed_${user.id}`, new Date().toDateString()).catch(() => {})
+    AsyncStorage.setItem(`react_dismissed_${user.id}`, skinDay().toDateString()).catch(() => {})
     if (spacing?.kind === 'offer') onSpacing('dismiss')
   }
   useFocusEffect(useCallback(() => { if (user?.id) spacingState(user.id).then(setSpacing).catch(() => setSpacing(null)) }, [user?.id]))
@@ -172,7 +179,7 @@ export default function TodayScreen({ navigation, route }) {
           return
         }
         setReactDismissed(true)
-        AsyncStorage.setItem(`react_dismissed_${user.id}`, new Date().toDateString()).catch(() => {})
+        AsyncStorage.setItem(`react_dismissed_${user.id}`, skinDay().toDateString()).catch(() => {})
       }
       else if (action === 'restore') await restoreActives(user.id)
       else await dismissSpacing(user.id)
@@ -296,6 +303,7 @@ export default function TodayScreen({ navigation, route }) {
       ])
       const today = (entries || []).find(x => sameSkinDay(x.date, coords))
       setEntry(today || null)
+      if (entries) setEntryLoaded(true)
       setStreak(streakFrom([...(ticks || []).map(x => x.date), ...(entries || []).filter(x => x.mood).map(x => localDay(new Date(x.date)))]))
     } catch (error) {
       await logError('Today_load', error, {}, 'warn')
@@ -313,19 +321,26 @@ export default function TodayScreen({ navigation, route }) {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') load() })
     return () => sub.remove()
   }, [load])
+
+  // The weather is fetched again when she comes back to the app and at sunrise, not only
+  // when she moves: never yesterday's forecast labelled "today" (bug hunt 2026-12-01).
+  const loadWeather = useCallback(() => {
+    if (!coords) return
+    getWeatherNow(coords).then(setWeather).catch(() => {})
+    getForecastWeather(coords).then(days => { setForecastDays(days); return getEnvironment(user?.id, coords, days?.[0]) }).then(setEnvironment).catch(() => {})
+  }, [coords?.latitude, coords?.longitude, user?.id])
+  useEffect(() => { loadWeather() }, [loadWeather])
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') loadWeather() })
+    return () => sub.remove()
+  }, [loadWeather])
   // Left open overnight: reload at sunrise so the new day starts fresh.
   useEffect(() => {
     let next = sunriseOn(new Date(), coords)
     if (next <= new Date()) { const d = new Date(); d.setDate(d.getDate() + 1); next = sunriseOn(d, coords) }
-    const timer = setTimeout(() => load(), next - new Date() + 5000)
+    const timer = setTimeout(() => { load(); loadWeather() }, next - new Date() + 5000)
     return () => clearTimeout(timer)
-  }, [load])
-
-  useEffect(() => {
-    if (!coords) return
-    getWeatherNow(coords).then(setWeather).catch(() => {})
-    getForecastWeather(coords).then(days => { setForecastDays(days); return getEnvironment(user?.id, coords, days?.[0]) }).then(setEnvironment).catch(() => {})
-  }, [coords?.latitude, coords?.longitude])
+  }, [load, loadWeather])
 
   const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false) }
 
@@ -342,14 +357,15 @@ export default function TodayScreen({ navigation, route }) {
   // Today's whole list, built once per screen update so every list below holds
   // the same steps. Her prescribed creams show as "Your treatment" in whatever
   // routine she has (rulebook section 6).
-  const fullToday = { morning: todaySteps(withTreatmentSteps(withEssentials('morning'), 'morning', profile)), evening: todaySteps(withTreatmentSteps(withEssentials('evening'), 'evening', profile)) }
+  // Steps of the skin day, the day ticks are saved under: after midnight it is still last night (bug hunt 2026-12-01).
+  const fullToday = { morning: todaySteps(withTreatmentSteps(withEssentials('morning'), 'morning', profile), skinDay()), evening: todaySteps(withTreatmentSteps(withEssentials('evening'), 'evening', profile), skinDay()) }
   // A tick belongs to a step, not to a place on screen: its number is the step's
   // place in the list the Routines page ticks too (without the remover, which has
   // its own number). A product left out today (skin state, short evening, a plan)
   // no longer moves the ticks onto the next product.
   const tickList = {
-    morning: todaySteps(withTreatmentSteps(withLipsStep(routines.morning?.steps || []), 'morning', profile)),
-    evening: todaySteps(withTreatmentSteps(withLipsStep(routines.evening?.steps || []), 'evening', profile)),
+    morning: todaySteps(withTreatmentSteps(withLipsStep(routines.morning?.steps || []), 'morning', profile), skinDay()),
+    evening: todaySteps(withTreatmentSteps(withLipsStep(routines.evening?.steps || []), 'evening', profile), skinDay()),
   }
   const REMOVER_TICK = 99
   const tickOf = (period, step) => {
@@ -373,18 +389,28 @@ export default function TodayScreen({ navigation, route }) {
     const waiting = base.steps.filter(st => strongFace(routineProducts[st.product_id]))
     return { steps: base.steps.filter(st => !waiting.includes(st)), paused: [...base.paused, ...waiting.map(step => ({ step, reason: 'skin state' }))] }
   }
-  const saveStates = async (next) => {
-    try {
-      const current = sameSkinDay(entry?.date, coords) ? entry : null
-      const day = skinDay(new Date(), coords)
-      const id = await saveDay(user.id, day, { mood: current?.mood || null, tags: current?.skin_conditions || [], notes: current?.notes || '', states: next }, current?.id)
-      setEntry({ ...(current || {}), id, skin_state: next, date: current?.date || day.toISOString() })
-      refreshSkinState(routines.evening?.steps || [], routineProducts)
-      // Tonight's reminder follows her skin (reacting: a gentle evening).
-      syncSmartReminders(user.id)
-    } catch (error) {
-      logError('Today_states', error)
-    }
+  // Skin states, mood and sleep are saved one after the other, each on the entry the
+  // previous one wrote: never two entries for one day on a slow network (bug hunt 2026-12-01).
+  const entryRef = useRef(entry)
+  entryRef.current = entry
+  const sleepQueue = useRef(Promise.resolve())
+  const saveStates = (next) => {
+    sleepQueue.current = sleepQueue.current.then(async () => {
+      try {
+        const current = sameSkinDay(entryRef.current?.date, coords) ? entryRef.current : null
+        const day = skinDay(new Date(), coords)
+        const id = await saveDay(user.id, day, { mood: current?.mood || null, tags: current?.skin_conditions || [], notes: current?.notes || '', states: next }, current?.id)
+        const saved = { ...(current || {}), id, skin_state: next, date: current?.date || day.toISOString() }
+        entryRef.current = saved
+        setEntry(saved)
+        refreshSkinState(routines.evening?.steps || [], routineProducts)
+        // Tonight's reminder follows her skin (reacting: a gentle evening).
+        syncSmartReminders(user.id)
+      } catch (error) {
+        logError('Today_states', error)
+      }
+    })
+    return sleepQueue.current
   }
   const stepsOf = period => adjustedOf(period).steps
   const countOf = period => {
@@ -424,18 +450,22 @@ export default function TodayScreen({ navigation, route }) {
   const pickMood = async (mood) => {
     setCheckinOpen(true)
     tap()
-    try {
-      // Only today's entry is updated; an older one on screen is never touched.
-      const current = sameSkinDay(entry?.date, coords) ? entry : null
-      const day = skinDay(new Date(), coords)
-      const id = await saveDay(user.id, day, { mood, tags: current?.mood === mood ? current?.skin_conditions || [] : [], notes: current?.notes || '' }, current?.id)
-      setEntry({ ...(current || {}), id, mood, date: current?.date || day.toISOString(), updated_at: new Date().toISOString() })
-      if (!entry?.mood) track('checkin_done')
-      // Straight to the journal: a tip for the day, and room to say what's going on.
-      navigation.navigate('Journal', { openNew: Date.now() })
-    } catch (error) {
-      await logError('Today_mood', error)
-    }
+    sleepQueue.current = sleepQueue.current.then(async () => {
+      try {
+        // Only today's entry is updated; an older one on screen is never touched.
+        const current = sameSkinDay(entryRef.current?.date, coords) ? entryRef.current : null
+        const day = skinDay(new Date(), coords)
+        const id = await saveDay(user.id, day, { mood, tags: current?.mood === mood ? current?.skin_conditions || [] : [], notes: current?.notes || '' }, current?.id)
+        const saved = { ...(current || {}), id, mood, date: current?.date || day.toISOString(), updated_at: new Date().toISOString() }
+        entryRef.current = saved
+        setEntry(saved)
+        if (!current?.mood) track('checkin_done')
+        // Straight to the journal: a tip for the day, and room to say what's going on.
+        navigation.navigate('Journal', { openNew: Date.now() })
+      } catch (error) {
+        await logError('Today_mood', error)
+      }
+    })
   }
 
   // Last night's sleep, saved on today's entry; read by the journal patterns.
@@ -444,9 +474,6 @@ export default function TodayScreen({ navigation, route }) {
   // Two quick taps (how she slept, then the hours) are saved one after the
   // other, each on the entry the previous one wrote: never two entries for one
   // day, and the second tap never erases the first.
-  const entryRef = useRef(entry)
-  entryRef.current = entry
-  const sleepQueue = useRef(Promise.resolve())
   const pickSleep = (change) => {
     tap()
     sleepQueue.current = sleepQueue.current.then(async () => {
@@ -473,23 +500,51 @@ export default function TodayScreen({ navigation, route }) {
   const greeting = afterSunrise && hour < 12 ? t('Good morning') : hour >= 12 && hour < 18 ? t('Good afternoon') : t('Good evening')
   // The routine due now: morning from 5 am to 3 pm, then the evening one.
   const now = afterSunrise && hour < 15 ? 'morning' : 'evening'
+
+  // The morning sleep question opens by itself the first time she opens the app after
+  // sunrise; "Later" or an answer closes it for the day (Lita, 2026-12-01).
+  const sleepAskKey = user?.id ? `sleep_ask_${user.id}` : null
+  useEffect(() => {
+    if (!sleepAskKey || now !== 'morning' || !entryLoaded || sleepDone || sleepAskOpen) return
+    AsyncStorage.getItem(sleepAskKey).then(d => { if (d !== skinDay().toDateString()) setSleepAskOpen(true) }).catch(() => {})
+  }, [sleepAskKey, now, entryLoaded, sleepDone])
+  const closeSleepAsk = () => {
+    setSleepAskOpen(false)
+    if (sleepAskKey) AsyncStorage.setItem(sleepAskKey, skinDay().toDateString()).catch(() => {})
+  }
+  // Eye patches in her routine come first in the short-night tips.
+  const eyePatches = Object.values(routineProducts || {}).some(p => /patch/i.test(p?.name || ''))
+  // Last night was short: Home's tip of the day becomes her three tips for a fresher face.
+  const shortNightToday = !!todayEntry && isShortNight(todayEntry.sleep_hours, todayEntry.sleep_quality)
+  // Bedtime: the evening routine is done, between 6 pm and sunrise: Home opens on "Good night".
+  const bedtime = now === 'evening' && (!afterSunrise || hour >= 18) && evening.total > 0 && evening.done >= evening.total
   const [compact, setCompact] = useState(false)
   // The top (date, greeting, tip) is either fully shown or fully gone: a small
   // scroll snaps it away and the small bar takes its place, with no empty gap.
   const scrollY = useRef(new Animated.Value(0)).current
+  // Bedtime starts (her last evening step ticked): Home goes back to the top, on "Good night" (Lita, 2026-12-01).
+  const scrollRef = useRef(null)
+  const wasBedtime = useRef(bedtime)
+  useEffect(() => {
+    if (bedtime && !wasBedtime.current) setTimeout(() => scrollRef.current?.scrollTo?.({ y: 0, animated: true }), 900)
+    wasBedtime.current = bedtime
+  }, [bedtime])
   const [topBottom, setTopBottom] = useState(220)
   const [barHeight, setBarHeight] = useState(insets.top + 56)
   const swapAt = Math.max(40, topBottom - barHeight)
   const bigFade = scrollY.interpolate({ inputRange: [0, swapAt * 0.6], outputRange: [1, 0], extrapolate: 'clamp' })
   const smallFade = scrollY.interpolate({ inputRange: [swapAt * 0.5, swapAt], outputRange: [0, 1], extrapolate: 'clamp' })
   // Tonight as her saved routine has it, so Home never announces another night (Rekod audit 2).
-  const nightOn = (p, date = new Date()) => patternFromRoutine(routines.evening?.steps || [])[[1, 2, 3, 4, 5, 6, 0].indexOf(date.getDay())]
+  const nightOn = (p, date = skinDay()) => // skin day, so after midnight it is still tonight (bug hunt 2026-12-01)
+    patternFromRoutine(routines.evening?.steps || [])[[1, 2, 3, 4, 5, 6, 0].indexOf(date.getDay())]
   const tonight = plan ? nightInfo(plan, nightOn(plan)) : null
   const forecast = buildForecast({ days: forecastDays, profile })
   // Local weather is off: ask again, or open the phone's settings if iOS won't ask.
   const enableLocation = async () => {
     const permission = await Location.getForegroundPermissionsAsync().catch(() => null)
     if (permission && !permission.granted && !permission.canAskAgain) return Linking.openSettings()
+    // Already located: the forecast had failed, fetch it again (bug hunt 2026-12-01).
+    if (coords) loadWeather()
     updateLocation?.()
   }
   const whenNight = i => (i === 0 ? t('tonight') : i === 1 ? t('tomorrow night')
@@ -562,9 +617,9 @@ export default function TodayScreen({ navigation, route }) {
                 ) : (
                   <View style={[styles.check, { borderColor: colors.primary, borderStyle: 'dashed' }]}><Ionicons name="add" size={14} color={colors.primary} /></View>
                 )}
-                {/* A step without a product (Lips in an older routine): pick one in the builder */}
+                {/* A step without a product (Lips in an older routine): pick one in the builder; a Rekod member goes to Rekod, the builder would strip its fields (bug hunt 2026-12-01) */}
                 <Pressable onPress={() => (s.product_id ? navigation.navigate('Product', { id: s.product_id })
-                  : !s.product && navigation.navigate('RoutineBuilder', { period, startedAt: Date.now(), editSteps: withEssentials(period) }))} style={{ flex: 1 }}>
+                  : !s.product && (plan ? navigation.navigate('Rekod') : navigation.navigate('RoutineBuilder', { period, startedAt: Date.now(), editSteps: withEssentials(period) })))} style={{ flex: 1 }}>
                   <Text style={[GTYPE.caption, { color: colors.muted, ...GFW('700') }]}>{t(s.action)}{s.optional ? ` · ${t(s.optionalNote || 'on evenings you wear makeup')}` : ''}</Text>
                   <Text style={[GTYPE.body, { color: s.product_id ? colors.primary : colors.text, textDecorationLine: ticked ? 'line-through' : 'none' }]} numberOfLines={1}>{s.doctor ? t(s.product) : s.product || t('Pick a product')}</Text>
                   {s.rx && s.issues?.length ? <Text style={[GTYPE.caption, { color: s.issues[0].level === 'avoid' ? colors.warning : colors.muted }]}>{t(s.issues[0].text)}</Text> : null}
@@ -717,7 +772,7 @@ export default function TodayScreen({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.solid || colors.bg }}>
       <PageBackdrop />
-    <Animated.ScrollView style={{ flex: 1 }} snapToOffsets={[0, swapAt]} snapToEnd={false} decelerationRate="fast" contentContainerStyle={{ paddingTop: insets.top + SPACING.xl, paddingHorizontal: SPACING.xl, paddingBottom: SPACING.xxxl * 2, minHeight: Dimensions.get('window').height + swapAt }}
+    <Animated.ScrollView ref={scrollRef} style={{ flex: 1 }} snapToOffsets={[0, swapAt]} snapToEnd={false} decelerationRate="fast" contentContainerStyle={{ paddingTop: insets.top + SPACING.xl, paddingHorizontal: SPACING.xl, paddingBottom: SPACING.xxxl * 2, minHeight: Dimensions.get('window').height + swapAt }}
       scrollEventThrottle={32}
       onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: e => { const down = e.nativeEvent.contentOffset.y > swapAt * 0.75; if (down !== compact) setCompact(down) } })}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
@@ -763,6 +818,9 @@ export default function TodayScreen({ navigation, route }) {
         </Pressable>
       ) : null}
       </Animated.View>
+
+      {/* Bedtime: the routine is done, Home opens on "Good night"; the rest is a scroll away */}
+      {bedtime ? <GoodNight onSeeRoutine={() => navigation.navigate('Routines')} /> : null}
 
       {/* Today's skin weather, and one thing her journal or Rekod says */}
       <LabSection style={[styles.section, { color: colors.muted }]}>{t('Skin weather today')}</LabSection>
@@ -854,7 +912,18 @@ export default function TodayScreen({ navigation, route }) {
       ) : null}
 
       {/* One tip a day: water and sun by day, sleep at night (Lita, 2026-10-25) */}
-      {(() => {
+      {/* After a short night, the day's tip is her three tips for a fresher face (Lita, 2026-12-01) */}
+      {afterSunrise && hour < 18 && shortNightToday ? (
+        <Pressable onPress={() => navigation.navigate('Article', { id: 'sleep-and-skin' })} style={[styles.tip, { backgroundColor: colors.primarySoft, flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <FeatureIcon name="bed-outline" size={16} color={colors.primary} />
+            <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700'), flex: 1 }]}>{t('Short night: for a fresher face')}</Text>
+          </View>
+          {shortNightTips({ eyePatches }).map(tip => (
+            <Text key={tip} style={[GTYPE.caption, { color: colors.text, lineHeight: 18 }]}>· {t(tip)}</Text>
+          ))}
+        </Pressable>
+      ) : (() => {
         const tip = tipOfTheMoment({ period: afterSunrise && hour < 18 ? 'day' : 'evening', sleptHours: todayEntry?.sleep_hours ?? null, zones: profile?.acneWhere || [] })
         return (
           <Pressable onPress={() => navigation.navigate('Article', { id: tipArticle(tip.text) })} style={[styles.tip, { backgroundColor: colors.primarySoft }]}>
@@ -960,6 +1029,7 @@ export default function TodayScreen({ navigation, route }) {
         <Ionicons name="chevron-forward" size={18} color="#C5A8BB" />
       </Pressable>
     </Animated.ScrollView>
+      <SleepAsk visible={sleepAskOpen} entry={todayEntry} onPick={pickSleep} onClose={closeSleepAsk} eyePatches={eyePatches} />
 
     {/* Fades in as the big greeting fades out: date, weather and greeting */}
     {(

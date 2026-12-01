@@ -14,6 +14,10 @@ import frWeather from './i18n-fr/weather'
 
 // English and French (French switched on 2026-11-30: Lita needs it for version 1).
 export const SUPPORTED_LANGUAGES = ['en', 'fr']
+// The app's language right now, for code outside React (product names, 2026-12-01).
+let currentLang = 'en'
+export const setCurrentLanguage = lang => { currentLang = lang }
+export const currentLanguage = () => currentLang
 
 const fr = {
   // ---------- Common ----------

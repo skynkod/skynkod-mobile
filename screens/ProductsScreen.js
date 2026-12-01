@@ -4,7 +4,7 @@ import { View, Text, Pressable, StyleSheet, Alert, RefreshControl, Modal } from 
 import { useFocusEffect } from '@react-navigation/native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Ionicons } from '@expo/vector-icons'
-import { Screen, LoadingView, SegmentedControl, BottomSheet, useColors } from '../components/ui'
+import { Screen, LoadingView, SegmentedControl, BottomSheet, EmptyState, useColors } from '../components/ui'
 import ProductVerdict from '../components/ProductVerdict'
 import { useAuth } from '../utils/AuthContext'
 import { useT, useLanguage } from '../utils/LanguageContext'
@@ -65,6 +65,8 @@ export default function ProductsScreen({ navigation }) {
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  // Offline is not an empty shelf: she can try again (bug hunt 2026-12-01).
+  const [failed, setFailed] = useState(false)
   const { language } = useLanguage()
   // Shelf-life sheet: opened date, months after opening, printed expiry.
   const [lifeRow, setLifeRow] = useState(null)
@@ -92,7 +94,9 @@ export default function ProductsScreen({ navigation }) {
         mine = await getMyProducts(user.id)
       }
       setRows(mine)
+      setFailed(false)
     } catch (error) {
+      setFailed(true)
       await logError('ProductsScreen_load', error, {}, 'warn')
     } finally {
       setLoading(false)
@@ -209,6 +213,7 @@ export default function ProductsScreen({ navigation }) {
   }
 
   if (loading) return <LoadingView />
+  if (failed && !rows.length) return <Screen back title={t('My products')}><EmptyState icon="cloud-offline-outline" title={t('Check your connection and try again.')} action={t('Try again')} onAction={() => { setLoading(true); load() }} actionVariant="primary" /></Screen>
 
   return (
     <Screen

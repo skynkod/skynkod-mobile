@@ -1048,4 +1048,6 @@ export default {
   'No photos yet': 'Pas encore de photos',
   'Progress photos make small changes visible. Take your first one today.': 'Les photos de progrès rendent visibles les petits changements. Prends la première aujourd’hui.',
   'Delete photo': 'Supprimer la photo',
+  // Routines offline (bug hunt 2026-12-01)
+  'Couldn’t load your routine': 'Impossible de charger ta routine',
 }

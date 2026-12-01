@@ -320,7 +320,8 @@ export default function JournalScreen({ route, navigation }) {
     if (!dirty.current) return go();
     Alert.alert(t('Save your check-in?'), t('You changed something on this day.'), [
       { text: t("Don't save"), style: 'destructive', onPress: () => { dirty.current = false; setStatus('idle'); go(); } },
-      { text: t('Save'), onPress: async () => { await saveNow(); go(); } },
+      // A failed save stays on this day: her answers never move to another day (bug hunt 2026-12-01).
+      { text: t('Save'), onPress: async () => { await saveNow(); if (!dirty.current) go(); } },
     ]);
   };
   const markDirty = () => { dirty.current = true; setStatus('dirty'); };

@@ -13,7 +13,7 @@ import { CONDITION_IMAGES } from '../utils/encyclopedia/condition-images'
 import { CONDITION_EXPLAIN } from '../utils/encyclopedia/condition-explain'
 import { getArticle } from '../utils/encyclopedia'
 import { getIngredient, productMatch, isUnsuitable } from '../utils/ingredients-guide'
-import { productsWithIngredient } from '../utils/catalog'
+import { productsWithIngredient, medicinesWith } from '../utils/catalog'
 import { SPACING, RADIUS } from '../utils/theme'
 import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 
@@ -24,6 +24,20 @@ import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 // Guidance, never a diagnosis.
 const DERM_TONE = { check: 'primary', soon: 'warning', urgent: 'danger' }
 
+// Which medicines are worth discussing with a dermatologist, per skin issue.
+const ACNE_RX = ['tretinoin', 'adapalene', 'trifarotene', 'tazarotene', 'benzoyl peroxide', 'clindamycin', 'erythromycin', 'azelaic']
+const ROSACEA_RX = ['metronidazole', 'ivermectin', 'azelaic', 'brimonidine']
+const FUNGAL_RX = ['ketoconazole', 'ciclopirox', 'zinc pyrithione', 'selenium sulfide']
+const SPOTS_RX = ['hydroquinone', 'tretinoin', 'azelaic']
+const AGEING_RX = ['tretinoin', 'tazarotene']
+const MEDICINE_LEADS = {
+  'comedonal-acne': ACNE_RX, 'inflammatory-acne': ACNE_RX, 'cystic-acne': ACNE_RX, 'hormonal-acne': ACNE_RX,
+  'fungal-acne': FUNGAL_RX, 'seborrheic-dermatitis': FUNGAL_RX,
+  rosacea: ROSACEA_RX, 'visible-vessels': ['brimonidine'], 'perioral-dermatitis': ['metronidazole', 'azelaic'],
+  melasma: SPOTS_RX, pih: SPOTS_RX, 'sun-spots': SPOTS_RX,
+  'fine-lines': AGEING_RX, 'deep-wrinkles': AGEING_RX, 'sun-damage': AGEING_RX, 'uneven-texture': AGEING_RX, 'acne-scars': AGEING_RX,
+}
+
 export default function ConditionScreen({ route, navigation }) {
   const colors = useColors()
   const t = useT()
@@ -33,6 +47,19 @@ export default function ConditionScreen({ route, navigation }) {
   const profile = useSkinProfile(user?.id)
   const c = getCondition(route?.params?.id)
   const [products, setProducts] = useState(null)
+  // Medicines as leads when the issue calls for them (Lita, 2026-12-01): always "see a
+  // dermatologist", never added to a routine, and never one her profile rules out (pregnancy, allergies).
+  const [medicines, setMedicines] = useState(null)
+  useEffect(() => {
+    const words = MEDICINE_LEADS[c?.id]
+    if (!words) { setMedicines(null); return undefined }
+    let live = true
+    medicinesWith(words).then(list => {
+      if (!live) return
+      setMedicines(list.filter(p => !isUnsuitable(productMatch(p, profile || {}))).slice(0, 4))
+    }).catch(() => { if (live) setMedicines(null) })
+    return () => { live = false }
+  }, [c?.id, profile])
 
   // Products with the helpful ingredients that suit her skin (and her skin today).
   useEffect(() => {
@@ -43,7 +70,7 @@ export default function ConditionScreen({ route, navigation }) {
       if (!active) return
       const seen = new Set()
       const ranked = lists.flat()
-        .filter(p => !seen.has(p.id) && seen.add(p.id) && !['body', 'hand care'].includes(p.category))
+        .filter(p => !seen.has(p.id) && seen.add(p.id) && !['body', 'hand care'].includes(p.category) && !/^medicine_/.test(p.source || '')) // never a medicine as a suggestion (2026-12-01)
         .map(p => ({ p, m: productMatch(p, profile) }))
         .filter(({ m }) => !isUnsuitable(m) && !m.partial && !m.notNow)
         .sort((a, b) => b.m.score - a.m.score)
@@ -139,6 +166,23 @@ export default function ConditionScreen({ route, navigation }) {
                 <Text style={[GTYPE.caption, { color: colors.textSecondary }]} numberOfLines={1}>{p.brand}</Text>
                 <Text style={[GTYPE.bodyStrong, { color: colors.text }]} numberOfLines={2}>{p.name}</Text>
                 <ProductVerdict product={p} profile={profile} />
+              </View>
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      {medicines?.length ? (
+        <>
+          <LabSection style={[styles.section, { color: colors.primary, marginTop: SPACING.xl }]}>{t('TO DISCUSS WITH A DERMATOLOGIST')}</LabSection>
+          <Text style={[GTYPE.caption, { color: colors.textSecondary, lineHeight: 18, marginBottom: SPACING.sm }]}>{t('These are medicines. Skynkod isn’t a doctor: only a dermatologist can tell if one is right for you, and prescribe it.')}</Text>
+          {medicines.map(p => (
+            <Pressable key={p.id} onPress={() => navigation.navigate('Product', { id: p.id })} style={[styles.product, { ...glassCard(colors), borderColor: colors.border }]}>
+              <ProductThumb product={p} style={styles.thumb} />
+              <View style={{ flex: 1 }}>
+                <Text style={[GTYPE.caption, { color: colors.textSecondary }]} numberOfLines={1}>{p.brand}</Text>
+                <Text style={[GTYPE.bodyStrong, { color: colors.text }]} numberOfLines={2}>{p.name}</Text>
+                <Text style={[GTYPE.caption, { color: colors.warning, marginTop: 2 }]}>{p.source === 'medicine_rx' ? t('On prescription only') : t('Without prescription: ask your pharmacist')}</Text>
               </View>
             </Pressable>
           ))}

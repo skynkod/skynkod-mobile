@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useFocusEffect } from '@react-navigation/native'
 import { trackProductPage, trackBuyCheck } from '../utils/journey'
 import { View, Text, Pressable, StyleSheet, Alert } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
@@ -23,6 +24,7 @@ import { formatMAD } from '../utils/skynbudget'
 import { productMatch, getIngredient } from '../utils/ingredients-guide'
 import { logError } from '../utils/errorLogger'
 import { safeAlternativeFor, concernAlternativeFor } from '../utils/rekod'
+import KodaFindSheet from '../components/KodaFindSheet'
 import { SPACING, RADIUS } from '../utils/theme'
 import { GTYPE, GFW, glassCard, LabSection } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
@@ -50,8 +52,11 @@ export default function ProductScreen({ navigation, route }) {
   // What she owns, for "Should I buy this?"
   const [owned, setOwned] = useState(null)
   const [prices, setPrices] = useState(null)
+  const [findOpen, setFindOpen] = useState(false)
   const [alt, setAlt] = useState(null) // { safe, alternative } for her skin
   const [forConcern, setForConcern] = useState(null) // { alternative, concern } after a "Probably not"
+  // A new scan of the same product clears the page below: everything reloads with it (bug hunt 2026-12-01).
+  const scanKey = route?.params?.fromScan
   // Product details studied count once for My Skin Journey.
   useEffect(() => { if (user?.id && product?.id) trackProductPage(user.id, product.id) }, [user?.id, product?.id])
   // Smart Shopper: "Should I buy this?" seen on a product she doesn't own.
@@ -60,7 +65,7 @@ export default function ProductScreen({ navigation, route }) {
     if (!user?.id || !product?.id) return
     setAlt(null)
     safeAlternativeFor(user.id, product).then(setAlt).catch(() => setAlt(null))
-  }, [user?.id, product?.id])
+  }, [user?.id, product?.id, scanKey])
   // "Probably not": a product for her main concern, or nothing if she already has what she needs.
   const concern = owned && product && status !== 'owned' ? concernToSuggest({ product, profile, owned }) : null
   useEffect(() => {
@@ -73,7 +78,7 @@ export default function ProductScreen({ navigation, route }) {
   useEffect(() => {
     if (!product?.id) return
     getPriceStats(product.id).then(setPrices).catch(() => setPrices(null))
-  }, [product?.id])
+  }, [product?.id, scanKey])
 
   // "Spots since you started it?": only for a product started in the last 8 weeks (Lita, 2026-10-25).
   const [purgeOffer, setPurgeOffer] = useState(null)
@@ -81,7 +86,7 @@ export default function ProductScreen({ navigation, route }) {
   useEffect(() => {
     if (!user?.id || !product?.id) return
     purgeOfferFor(user.id, product).then(setPurgeOffer).catch(() => setPurgeOffer(null))
-  }, [user?.id, product?.id])
+  }, [user?.id, product?.id, scanKey])
   // After her answers, the card shows its answer; once read, it's gone.
   const onPurgeChange = async () => {
     const check = await purgeCheckOf(user.id, product.id)
@@ -90,18 +95,23 @@ export default function ProductScreen({ navigation, route }) {
   }
 
   // Is it already on the user's shelf or wishlist?
-  useEffect(() => {
+  // Read again each time the page comes back, as she may have changed it elsewhere (bug hunt 2026-12-01).
+  useFocusEffect(useCallback(() => {
     if (!user?.id || !product?.id) return
     myProductStatus(user.id, product.id).then(setStatus).catch(() => {})
     getMyProducts(user.id).then(rows => setOwned(rows.filter(r => r.status === 'owned' && r.product).map(r => r.product))).catch(() => setOwned([]))
-  }, [user?.id, product?.id])
+  }, [user?.id, product?.id, scanKey]))
 
   // The page stays mounted between visits (tabs): every new product it is opened
   // with replaces the last one, and nothing of the previous product stays on
   // screen (audit 2026-11-30: the second scan showed the first product).
   const paramId = route?.params?.id
   const paramProduct = route?.params?.product
+  // Offline is not "not found": the page offers to try again (bug hunt 2026-12-01).
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
+    setLoadFailed(false)
     setShowAll(false)
     setStatus(null)
     setJustOwned(false)
@@ -120,10 +130,13 @@ export default function ProductScreen({ navigation, route }) {
     setLoading(true)
     getProduct(paramId)
       .then(p => { if (live) setProduct(p) })
-      .catch(error => logError('ProductScreen_load', error, { id: paramId }, 'warn'))
+      .catch(error => {
+        if (live && error?.code !== 'PGRST116') setLoadFailed(true) // PGRST116: no such product (bug hunt 2026-12-01)
+        logError('ProductScreen_load', error, { id: paramId }, 'warn')
+      })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  }, [paramId, paramProduct, route?.params?.fromScan])
+  }, [paramId, paramProduct, route?.params?.fromScan, retry])
 
   // Right after a scan, Koda gives his word on it (Lita, 2026-11-09): once per scan.
   const kodaSay = useKodaSay()
@@ -132,12 +145,14 @@ export default function ProductScreen({ navigation, route }) {
     const scan = route?.params?.fromScan
     if (!scan || !product || !profile || saidFor.current === scan) return
     saidFor.current = scan
-    const tone = productMatch(product, profile).tone
-    if (tone === 'danger' || tone === 'warning') kodaSay(t('Not for your skin. Let’s find better.'), 'calm')
-    else if (tone === 'success') kodaSay(t('A good match for your skin.'), 'joy')
+    const said = productMatch(product, profile)
+    if (said.tone === 'danger' || said.tone === 'warning') kodaSay(t('Not for your skin. Let’s find better.'), 'calm')
+    // Not a word of praise for a product whose ingredients we couldn't check (safety tests, 2026-11-30).
+    else if (said.tone === 'success' && !said.partial) kodaSay(t('A good match for your skin.'), 'joy')
   }, [route?.params?.fromScan, product, profile])
 
   if (loading) return <LoadingView />
+  if (!product && loadFailed) return <Screen back><EmptyState icon="cloud-offline-outline" title={t('Couldn’t load this product')} description={t('Check your connection and try again.')} action={t('Try again')} onAction={() => setRetry(n => n + 1)} actionVariant="primary" /></Screen>
   if (!product) return <Screen back><EmptyState icon="alert-circle-outline" title={t('Product not found')} /></Screen>
 
   const match = productMatch(product, profile)
@@ -319,14 +334,19 @@ export default function ProductScreen({ navigation, route }) {
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#C5A8BB', fontSize: 10, ...GFW('700'), letterSpacing: 1.2 }}>{t('100% SAFE FOR YOUR SKIN')}</Text>
               <Text style={{ color: '#FFFFFF', fontSize: 15, ...GFW('600'), marginTop: 2 }}>{altShown.alternative.brand} {altShown.alternative.name}</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 2 }}>{altShown.concern ? t('Targets {concern}, your main concern, and suits your skin.', { concern: t(altShown.concern).toLowerCase() }) : altShown.active ? t('Also with {active}, without the ingredients that bother your skin.', { active: altShown.active.toLowerCase() }) : t('A similar product without the ingredients that bother your skin.')}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 2 }}>{altShown.concern ? t('Targets {concern}, your main concern, and suits your skin.', { concern: t(altShown.concern).toLowerCase() }) : altShown.close ? (altShown.kind === 'sunscreen' ? t('Same protection or more, with other filters: the texture and finish may feel different.') : t('Also contains {active}, with other actives: less concentrated than this one.', { active: t(altShown.active) })) : altShown.kind === 'sunscreen' ? t('Same protection, same kind of filters, without the ingredients that bother your skin.') : altShown.active ? t('Same active at a similar dose ({active}), without the ingredients that bother your skin.', { active: t(altShown.active) }) : t('A similar product without the ingredients that bother your skin.')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#C5A8BB" />
           </Pressable>
         ) : (
           <View style={[styles.altCard, { backgroundColor: colors.surface }]}>
             <FeatureIcon name="search-outline" size={20} color={colors.muted} />
-            <Text style={[GTYPE.caption, { color: colors.textSecondary, flex: 1 }]}>{altShown.active ? t("We couldn't find another product with {active} that is 100% safe for your skin yet.", { active: altShown.active.toLowerCase() }) : t("We couldn't find a similar product that is 100% safe for your skin in our catalogue yet.")}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{altShown.active ? t("We couldn't find another product with {active} that is 100% safe for your skin yet.", { active: altShown.active.toLowerCase() }) : t("We couldn't find a similar product that is 100% safe for your skin in our catalogue yet.")}</Text>
+              {/* Koda searches the web for one (Lita, 2026-12-01) */}
+              <Text onPress={() => setFindOpen(true)} style={[GTYPE.caption, { color: colors.primary, ...GFW('700'), marginTop: 4 }]}>{t('Ask Koda to search the web')} ›</Text>
+              <KodaFindSheet visible={findOpen} product={product} onClose={() => setFindOpen(false)} />
+            </View>
           </View>
         )
       ) : null}

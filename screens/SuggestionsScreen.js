@@ -57,7 +57,7 @@ export default function SuggestionsScreen({ navigation, route }) {
           const seen = new Set()
           const options = lists
             .flat()
-            .filter(p => !seen.has(p.id) && seen.add(p.id) && fits(p) && !ownedIds.has(p.id))
+            .filter(p => !seen.has(p.id) && seen.add(p.id) && fits(p) && !ownedIds.has(p.id) && !/^medicine_/.test(p.source || '')) // never a medicine as a suggestion (2026-12-01)
             .map(p => ({ product: p, match: productMatch(p, profile) }))
             .filter(x => !isUnsuitable(x.match))
             .sort((a, b) => b.match.score - a.match.score || Number(!!b.product.image_url) - Number(!!a.product.image_url))

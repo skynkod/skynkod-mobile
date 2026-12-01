@@ -1,5 +1,6 @@
 import { productMatch, isUnsuitable, findIngredients } from './ingredients-guide'
 import { keyActives, TREATS, CONCERNS } from './stop-advice'
+import { activesOf } from './routine-checks'
 
 // "Should I buy this?" (Lita, 2026-10-24): before she buys a product she saw
 // on TikTok or in a shop, Skynkod answers from her skin AND what she already
@@ -11,7 +12,8 @@ const ESSENTIALS = { cleanser: 'cleanser', moisturizer: 'moisturizer', sunscreen
 // owned: the catalogue products she owns.
 // { answer: 'yes' | 'probablyNot' | 'no' | 'yourCall', free, text, params, save, offTarget }
 export const buyVerdict = ({ product, profile = null, owned = [] }) => {
-  if (!product) return null
+  // No profile yet (still loading, or it failed): no verdict rather than one that skipped her safety checks (safety tests, 2026-11-30).
+  if (!product || !profile) return null
   const match = profile ? productMatch(product, profile) : null
   if (match && isUnsuitable(match)) {
     const first = match.avoid[0] || match.triggered[0]
@@ -21,8 +23,17 @@ export const buyVerdict = ({ product, profile = null, owned = [] }) => {
   // medicine): never a "yes", and the reason is free (audit 2026-11-30).
   const unsure = match?.care.find(c => c.safety)
   if (unsure) return { answer: 'yourCall', free: true, text: unsure.text }
+  // A medicine (Lita, 2026-12-01): never a plain "yes", only with her doctor or pharmacist.
+  if (/^medicine_/.test(product.source || '')) return { answer: 'yourCall', free: true, text: product.source === 'medicine_rx' ? 'A prescription medicine: use it only as your doctor prescribed.' : 'A medicine sold without prescription: ask your pharmacist or doctor before you use it.' }
+  // Without its full ingredient list we can't check it for her skin: never a "yes" (safety tests, 2026-11-30).
+  if (match?.partial) return { answer: 'yourCall', free: true, text: 'We don’t have its full ingredient list yet, so we can’t check it for your skin.' }
   const others = owned.filter(p => p && p.id !== product.id)
   const sameKind = others.filter(p => p.category === product.category)
+  // One exfoliant too many: she already owns two or more (bug hunt 2026-12-01).
+  if (activesOf(product).exfoliant) {
+    const exfoliating = others.filter(p => !['eye care', 'lip care'].includes(p.category) && activesOf(p).exfoliant)
+    if (exfoliating.length >= 2) return { answer: 'probablyNot', free: true, save: true, text: 'You already have {n} exfoliating products: one more would be too much for your skin.', params: { n: exfoliating.length } }
+  }
 
   // A gap: one of the three basics, or a treatment for her main concern.
   if (ESSENTIALS[product.category] && !sameKind.length) {

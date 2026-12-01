@@ -23,7 +23,7 @@ import { getProductsByIds, photoOf } from '../utils/catalog';
 import YourWeek from '../components/YourWeek';
 import { weekAudit } from '../utils/week-audit';
 import { todaySteps, describeDays } from '../utils/routine-checks';
-import { Screen, Card, SegmentedControl, ProgressBar, LoadingView, Badge, useColors } from '../components/ui';
+import { Screen, Card, SegmentedControl, ProgressBar, LoadingView, Badge, EmptyState, useColors } from '../components/ui';
 import { SPACING, RADIUS, LIGHT_COLORS } from '../utils/theme';
 import { GlossyScope, GTYPE, GFW, glassCard, GlossyFill } from '../components/glossy'
 
@@ -43,6 +43,9 @@ function RoutinesScreenInner({ route, navigation }) {
   const [skinType, setSkinType] = useState(null);
   const [done, setDone] = useState({});
   const [loading, setLoading] = useState(true);
+  // Offline: say so with a retry, never offer to build over her routine (bug hunt 2026-12-01).
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const profile = useSkinProfile(user?.id);
   const stopAdvice = useStopAdvice(user?.id, profile);
   const [productsById, setProductsById] = useState({});
@@ -64,6 +67,7 @@ function RoutinesScreenInner({ route, navigation }) {
         const [routinesResult, profile] = await Promise.all([getUserRoutines(user.id), getUserProfile(user.id)]);
         if (!active) return;
         if (routinesResult.success) setSavedRoutines(routinesResult.data || []);
+        setLoadFailed(!routinesResult.success);
         setSkinType(profile?.skin_type || null);
         setLoading(false);
       };
@@ -71,7 +75,7 @@ function RoutinesScreenInner({ route, navigation }) {
       return () => {
         active = false;
       };
-    }, [user?.id])
+    }, [user?.id, retry])
   );
 
   // Checked steps are remembered for the current day only.
@@ -97,7 +101,8 @@ function RoutinesScreenInner({ route, navigation }) {
       .catch(() => {});
   }, [savedIds]);
   // No routine yet: nothing to tick (the old generic template is gone, 2026-10-27).
-  const steps = saved ? todaySteps(withTreatmentSteps(withLipsStep(saved.steps), tab, profile)) : [];
+  // The skin day's steps, as the ticks are saved: after midnight it is still last night (bug hunt 2026-12-01).
+  const steps = saved ? todaySteps(withTreatmentSteps(withLipsStep(saved.steps), tab, profile), skinDay()) : [];
   // An empty step (Lips in an older routine) can't be ticked: it doesn't count.
   // Optional steps (eyes and lips in Rekod, a spot treatment) don't count, as on Home.
   const filled = saved ? steps.filter(s => s.product && !s.optional) : steps;
@@ -150,7 +155,11 @@ function RoutinesScreenInner({ route, navigation }) {
         ]}
       />
 
-      {!saved ? (
+      {!saved && loadFailed ? (
+        <EmptyState icon="cloud-offline-outline" title={t('Couldn’t load your routine')} description={t('Check your connection and try again.')} action={t('Try again')} onAction={() => { setLoading(true); setRetry(r => r + 1); }} actionVariant="primary" />
+      ) : null}
+
+      {!saved && !loadFailed ? (
         <Card style={{ marginTop: SPACING.xl, padding: SPACING.xl }}>
           <Text style={[GTYPE.overline, { color: colors.primary }]}>{t('No products in this routine')}</Text>
           <Text style={[GTYPE.heading, { color: colors.text, marginTop: SPACING.sm }]}>

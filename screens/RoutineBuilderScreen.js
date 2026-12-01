@@ -6,7 +6,7 @@ import YourWeek from '../components/YourWeek'
 import { weekAudit } from '../utils/week-audit'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CommonActions } from '@react-navigation/native'
-import { useColors } from '../components/ui'
+import { useColors, LoadingView, EmptyState, Screen } from '../components/ui'
 import ProductVerdict from '../components/ProductVerdict'
 import { useAuth } from '../utils/AuthContext'
 import { useT, useLanguage } from '../utils/LanguageContext'
@@ -46,6 +46,8 @@ export default function RoutineBuilderScreen({ navigation, route }) {
   const enter = useRef(new Animated.Value(1)).current
   // The products the routine had when opened: those missing on save were stopped.
   const savedProducts = useRef([])
+  // An edit waits for her saved products: no saving an empty routine on a slow or failed network (bug hunt 2026-12-01).
+  const [loadState, setLoadState] = useState('ready') // 'loading' | 'failed' | 'ready'
 
   // Fresh start each time the builder is opened; "Edit" reopens the saved
   // routine straight on the summary.
@@ -55,20 +57,32 @@ export default function RoutineBuilderScreen({ navigation, route }) {
     // marks the other routine's products as stopped, and an edit never shows old slots.
     savedProducts.current = []
     if (!saved?.length) {
+      setLoadState('ready')
       setIndex(0)
       setSlots(startSlots(period))
       return
     }
     setSlots([])
     setIndex(ESSENTIALS[period].length)
+    loadSaved(saved)
+  }, [route?.params?.startedAt])
+
+  const loadSaved = saved => {
+    setLoadState('loading')
     getProductsByIds(saved.map(s => s.product_id).filter(Boolean))
       .then(products => {
         const byId = Object.fromEntries(products.map(p => [p.id, p]))
         savedProducts.current = saved.map(s => byId[s.product_id]).filter(Boolean)
-        setSlots(saved.map((s, i) => ({ uid: `${s.key || 'step'}-saved-${i}`, key: STEP_TYPES[s.key] ? s.key : 'serum', product: byId[s.product_id] || null, days: s.days || null, acks: s.acks || [] })))
+        // A saved product no longer in the catalogue keeps its place, id and name, so saving doesn't drop it (bug hunt 2026-12-01).
+        const productOf = s => byId[s.product_id] || (s.product_id ? { id: s.product_id, name: s.product || '', brand: '', image_url: s.image_url || null, missing: true } : null)
+        setSlots(saved.map((s, i) => ({ uid: `${s.key || 'step'}-saved-${i}`, key: STEP_TYPES[s.key] ? s.key : 'serum', product: productOf(s), days: s.days || null, acks: s.acks || [] })))
+        setLoadState('ready')
       })
-      .catch(error => logError('RoutineBuilder_loadSaved', error, { period }, 'warn'))
-  }, [route?.params?.startedAt])
+      .catch(error => {
+        setLoadState('failed')
+        logError('RoutineBuilder_loadSaved', error, { period }, 'warn')
+      })
+  }
 
   // A product chosen in the picker comes back here.
   useEffect(() => {
@@ -276,7 +290,7 @@ export default function RoutineBuilderScreen({ navigation, route }) {
       const result = await saveRoutine(user.id, period, routineSteps)
       if (!result.success) throw new Error(result.error)
       logStopped(user.id, savedProducts.current.filter(p => !chosen.some(c => c.product.id === p.id)))
-      await Promise.all(chosen.map(({ product }) =>
+      await Promise.all(chosen.filter(({ product }) => !product.missing).map(({ product }) =>
         addToMyProducts(user.id, product, 'owned').catch(error => logError('RoutineBuilder_addProduct', error, { id: product.id }, 'warn'))
       ))
       exitTo({ tab: period, savedAt: Date.now() })
@@ -295,7 +309,7 @@ export default function RoutineBuilderScreen({ navigation, route }) {
         <View style={{ flex: 1 }}>
           <Text style={[GTYPE.caption, { color: colors.textSecondary }]} numberOfLines={1}>{product.brand}</Text>
           <Text style={[GTYPE.bodyStrong, { color: colors.text }]} numberOfLines={2}>{product.name}</Text>
-          <ProductVerdict product={product} profile={profile} />
+          {product.missing ? null : <ProductVerdict product={product} profile={profile} />}
         </View>
         <View style={{ alignItems: 'flex-end', gap: SPACING.md }}>
           {onRemove ? (
@@ -330,6 +344,9 @@ export default function RoutineBuilderScreen({ navigation, route }) {
       )}
     </Pressable>
   )
+
+  if (loadState === 'loading') return <LoadingView />
+  if (loadState === 'failed') return <Screen back onBack={leave}><EmptyState icon="cloud-offline-outline" title={t('Couldn’t load your routine')} description={t('Check your connection and try again.')} action={t('Try again')} onAction={() => loadSaved(route?.params?.editSteps || [])} actionVariant="primary" /></Screen>
 
   const progress = Math.min(1, index / essentials.length)
 

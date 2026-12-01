@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
@@ -37,6 +37,10 @@ export default function EmergencyScreen({ navigation, route }) {
   const [owned, setOwned] = useState(null)
   const [openDay, setOpenDay] = useState(0)
   const [premium, setPremium] = useState(undefined)
+  // One start at a time: a double tap put Rekod on hold twice (bug hunt 2026-12-01).
+  const [starting, setStarting] = useState(false)
+  const startingRef = useRef(false)
+  const askingRef = useRef(false)
   useFocusEffect(useCallback(() => { if (user?.id) isPremiumUser(user.id).then(setPremium).catch(() => setPremium(false)) }, [user?.id]))
 
   const load = useCallback(async () => {
@@ -119,16 +123,27 @@ export default function EmergencyScreen({ navigation, route }) {
 
   const start = async () => {
     const begin = async () => {
-      await startPlan(user.id, plan)
-      syncSmartReminders(user.id)
-      reset()
-      load()
+      if (startingRef.current) return
+      startingRef.current = true
+      setStarting(true)
+      try {
+        await startPlan(user.id, plan)
+        syncSmartReminders(user.id)
+        reset()
+        load()
+      } finally {
+        startingRef.current = false
+        setStarting(false)
+      }
     }
     if (!active) return begin()
+    // One confirmation at a time: two quick taps never open two pop-ups (bug hunt 2026-12-01).
+    if (startingRef.current || askingRef.current) return
+    askingRef.current = true
     Alert.alert(t('Replace your current plan?'), t('You already have a plan running. Starting this one ends it.'), [
-      { text: t('Cancel'), style: 'cancel' },
-      { text: t('Start new plan'), onPress: begin },
-    ])
+      { text: t('Cancel'), style: 'cancel', onPress: () => { askingRef.current = false } },
+      { text: t('Start new plan'), onPress: () => { askingRef.current = false; begin() } },
+    ], { onDismiss: () => { askingRef.current = false } })
   }
   const stop = () =>
     Alert.alert(t('End this plan?'), t('Your usual routine comes back straight away.'), [
@@ -271,7 +286,7 @@ export default function EmergencyScreen({ navigation, route }) {
                 {t('Paused for 7 days:')} {plan.pause.map(p => t(PAUSE_LABELS[p])).join(' · ')}
               </Text>
             </View>
-            <PrimaryButton label="Start plan" onPress={start} />
+            <PrimaryButton label="Start plan" onPress={start} disabled={starting} />
           </>
         )}
       </Screen>

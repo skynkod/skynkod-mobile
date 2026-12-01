@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { View, ActivityIndicator, Platform, Pressable, Modal, StyleSheet, AppState } from 'react-native'
+import * as ExpoLinking from 'expo-linking'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import JourneyToast from './components/JourneyToast'
 import { NavigationContainer, DefaultTheme, DarkTheme, createNavigationContainerRef } from '@react-navigation/native'
@@ -233,7 +234,9 @@ const styles = StyleSheet.create({
 // nobody goes through sign-up again and overwrites their profile (audit 2026-11-30).
 const isOnboarded = async (userId) => {
   if (await AsyncStorage.getItem(`skynkod_onboarded_${userId}`)) return true
-  const { data } = await supabase.from('users').select('onboarding_complete').eq('id', userId).maybeSingle()
+  const { data, error } = await supabase.from('users').select('onboarding_complete').eq('id', userId).maybeSingle()
+  // A network error is not "never onboarded": sign-up would start again and overwrite her profile (bug hunt 2026-12-01).
+  if (error) return true
   if (!data?.onboarding_complete) return false
   await AsyncStorage.setItem(`skynkod_onboarded_${userId}`, 'true').catch(() => {})
   return true
@@ -307,9 +310,16 @@ function AppContent() {
 
       // Saved login without a Supabase session (signed out elsewhere, expired
       // or removed): back to the login screen instead of empty pages.
-      const { data: { session } } = await supabase.auth.getSession()
-      if (saved && !session?.user) {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      // Offline, the token can't be refreshed but she is still signed in on this phone:
+      // keep her, the session comes back with the network (bug hunt 2026-12-01).
+      const offline = !!sessionError && /fetch|network/i.test(`${sessionError.name} ${sessionError.message}`)
+      // The password-reset link opened the app: straight to the sign-in screen, which handles it.
+      const link = await ExpoLinking.getInitialURL().catch(() => null)
+      if (!saved && link && link.includes('reset-password')) setShowLogin(true)
+      if (saved && !session?.user && !offline) {
         await AsyncStorage.removeItem('skynkod_user')
+        setShowLogin(true)
       } else if (saved) {
         const userData = JSON.parse(saved)
         setUser(userData)
@@ -456,7 +466,9 @@ function AppContent() {
     content = <LoginScreen onLogin={handleLogin} onNew={() => setShowLogin(false)} />
   } else if (!devApp && (!user || showOnboarding)) {
     // One screen for both: creating the account mid-journey keeps her answers.
-    content = <OnboardingScreen key={`journey-${journeyKey}`} userId={user?.userId || null} onComplete={handleOnboardingComplete} onLeave={handleAccountGone}
+    content = <OnboardingScreen key={`journey-${journeyKey}`} userId={user?.userId || null} onComplete={handleOnboardingComplete}
+      // Under 18 before any account exists: "Close" goes back to the start (bug hunt 2026-12-01).
+      onLeave={async () => { if (await AsyncStorage.getItem('skynkod_user').catch(() => null)) return handleAccountGone(); setJourneyKey(k => k + 1); setShowLogin(false) }}
       onSignedIn={handleSignedUp} onHaveAccount={() => setShowLogin(true)} />
   } else {
     content = (

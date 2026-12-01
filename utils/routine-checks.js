@@ -10,6 +10,15 @@ export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export const daysOf = step => (Array.isArray(step?.days) && step.days.length ? step.days : EVERY_DAY)
 export const usedOn = (step, day) => daysOf(step).includes(day)
+
+// Nights to move a product to, in order of preference, never on a blocked night.
+// Never empty days by mistake: an empty list means "every day" (bug hunt 2026-12-01).
+const nightsFree = (blocked, preferred, want = 2) => preferred.filter(d => !blocked.includes(d)).slice(0, want)
+// An acid never shares a night with a retinoid, nor comes the night after one (rulebook).
+const ACID_PREFER = [2, 6, 0, 4, 3, 1, 5]
+const RETINOID_PREFER = [1, 3, 5, 0, 2, 4, 6]
+const afterNights = days => days.map(d => (d + 1) % 7)
+const beforeNights = days => days.map(d => (d + 6) % 7)
 export const todaySteps = (steps = [], date = new Date()) => steps.filter(s => usedOn(s, date.getDay()))
 
 export const describeDays = (days) => {
@@ -59,7 +68,17 @@ export const suggestedDays = (product, period, stepKey = null, others = []) => {
   }
   if (product?.category === 'mask') return [0]
   if (a.retinoid) return period === 'evening' ? [1, 3, 5] : EVERY_DAY
-  if (a.exfoliant) return [2, 6]
+  if (a.exfoliant) {
+    // Away from the routine's retinoid nights and the nights after them, and from her other acids.
+    const mates = others.filter(o => o.product && o.product.id !== product?.id && faceOnly(o.product))
+    const ret = mates.filter(o => activesOf(o.product).retinoid).flatMap(o => daysOf(o))
+    const acids = mates.filter(o => activesOf(o.product).exfoliant && !activesOf(o.product).retinoid).flatMap(o => daysOf(o))
+    const nights = nightsFree([...ret, ...afterNights(ret), ...acids], ACID_PREFER)
+    if (nights.length) return nights
+    // No free night left: rather the same night as another acid (the clash check then says so) than the night after a retinoid.
+    const shared = nightsFree([...ret, ...afterNights(ret)], ACID_PREFER, 1)
+    return shared.length ? shared : [2, 6]
+  }
   return EVERY_DAY
 }
 
@@ -75,6 +94,9 @@ const overlap = (x, y) => daysOf(x).filter(d => daysOf(y).includes(d))
 // `priority`: her main concern. When two products clash, the one that works on
 // it keeps its days and the other moves (Lita, 2026-10-25); otherwise both stay.
 const worksOn = (product, concern) => !!concern && findIngredients(product).some(f => f.pos <= 12 && (f.entry.goodFor || []).includes(concern))
+
+// A one-tap fix only when there are real nights to move to.
+const fixFor = (stepIndex, days) => (days.length ? { stepIndex, days } : undefined)
 
 export const checkRoutine = ({ period, steps, productsById, otherSteps = [], otherProductsById = {}, priority = null }) => {
   const issues = []
@@ -118,7 +140,13 @@ export const checkRoutine = ({ period, steps, productsById, otherSteps = [], oth
         title: 'Retinol and acids on the same day',
         text: `Using ${r.product.name} and ${c.product.name} together (${describeDays(same)}) can irritate your skin. Alternate them instead.`
           + (worksOn(keep.product, priority) && !worksOn(move.product, priority) ? ` ${keep.product.name} works on your main concern, so it keeps its days.` : ''),
-        fix: { stepIndex: move.index, days: moveDays.length ? moveDays : [2, 6].filter(d => !daysOf(keep.step).includes(d)) },
+        fix: (() => {
+          const away = moveDays.length ? moveDays
+            : move === c ? nightsFree([...daysOf(keep.step), ...afterNights(daysOf(keep.step))], ACID_PREFER)
+            : nightsFree([...daysOf(keep.step), ...beforeNights(daysOf(keep.step))], RETINOID_PREFER, 3)
+          // The other one takes every night: give it its usual nights first (bug hunt 2026-12-01).
+          return away.length ? fixFor(move.index, away) : fixFor(keep.index, keep === r ? [1, 3, 5] : [2, 6])
+        })(),
       })
     }
   }
@@ -132,7 +160,10 @@ export const checkRoutine = ({ period, steps, productsById, otherSteps = [], oth
         level: 'warning',
         title: 'Exfoliating too often',
         text: `${e.product.name} exfoliates. Most skin does best with it 2–3 times a week.`,
-        fix: { stepIndex: e.index, days: [2, 6] },
+        fix: fixFor(e.index, (() => {
+          const ret = retinoids.filter(r => r !== e).flatMap(r => daysOf(r.step))
+          return nightsFree([...ret, ...afterNights(ret)], ACID_PREFER)
+        })()),
       })
     }
   }
@@ -149,7 +180,11 @@ export const checkRoutine = ({ period, steps, productsById, otherSteps = [], oth
           title: 'Two exfoliants on the same day',
           text: `${exfoliants[i].product.name} and ${exfoliants[j].product.name} both exfoliate (${describeDays(same)}). Use them on different days.`
             + (worksOn(keep.product, priority) && !worksOn(move.product, priority) ? ` ${keep.product.name} works on your main concern, so it keeps its days.` : ''),
-          fix: { stepIndex: move.index, days: daysOf(move.step).filter(d => !daysOf(keep.step).includes(d)) },
+          fix: fixFor(move.index, (() => {
+            const left = daysOf(move.step).filter(d => !daysOf(keep.step).includes(d))
+            const ret = retinoids.flatMap(r => daysOf(r.step))
+            return left.length ? left : nightsFree([...daysOf(keep.step), ...ret, ...afterNights(ret)], ACID_PREFER)
+          })()),
         })
       }
     }
@@ -167,7 +202,10 @@ export const checkRoutine = ({ period, steps, productsById, otherSteps = [], oth
         level: 'warning',
         title: 'Two retinoids on the same day',
         text: `${retinoids[i].product.name} and ${retinoids[j].product.name} both contain a retinoid (${describeDays(same)}). One is enough: use them on different nights.`,
-        fix: { stepIndex: retinoids[j].index, days: daysOf(retinoids[j].step).filter(d => !daysOf(retinoids[i].step).includes(d)) },
+        fix: fixFor(retinoids[j].index, (() => {
+          const left = daysOf(retinoids[j].step).filter(d => !daysOf(retinoids[i].step).includes(d))
+          return left.length ? left : nightsFree(daysOf(retinoids[i].step), RETINOID_PREFER)
+        })()),
       })
     }
   }
@@ -181,7 +219,7 @@ export const checkRoutine = ({ period, steps, productsById, otherSteps = [], oth
         level: 'warning',
         title: 'Retinoid and benzoyl peroxide together',
         text: `Using ${r.product.name} and ${b.product.name} the same day (${describeDays(same)}) irritates, and benzoyl peroxide can break down tretinoin. Use benzoyl peroxide in the morning or on other nights.`,
-        fix: { stepIndex: b.index, days: daysOf(b.step).filter(d => !daysOf(r.step).includes(d)) },
+        fix: fixFor(b.index, daysOf(b.step).filter(d => !daysOf(r.step).includes(d)).length ? daysOf(b.step).filter(d => !daysOf(r.step).includes(d)) : nightsFree(daysOf(r.step), ACID_PREFER)),
       })
     }
   }

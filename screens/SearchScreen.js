@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Alert } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { Screen, Button, useColors } from '../components/ui'
+import { Screen, Button, EmptyState, useColors } from '../components/ui'
 import { usePremium, UnlockButton } from '../components/PremiumLock'
 import MatchBadge from '../components/MatchBadge'
 import { useAuth } from '../utils/AuthContext'
@@ -34,6 +34,9 @@ export default function SearchScreen({ navigation, route }) {
   const [query, setQuery] = useState(route?.params?.query || '')
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(false)
+  // Offline is not "no such product": she can try again (bug hunt 2026-12-01).
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
   const requestId = useRef(0)
   // Coming from an unknown scan: picking a product attaches the barcode to it.
   const pendingBarcode = route?.params?.linkBarcode || null
@@ -72,6 +75,7 @@ export default function SearchScreen({ navigation, route }) {
   // Searches 300 ms after the user stops typing; ignores stale answers.
   useEffect(() => {
     const q = query.trim()
+    setFailed(false)
     if (q.length < 2 || locked) {
       setProducts([])
       return
@@ -92,13 +96,14 @@ export default function SearchScreen({ navigation, route }) {
           }, 3000)
         }
       } catch (error) {
+        if (id === requestId.current) setFailed(true)
         await logError('SearchScreen_search', error, { q }, 'warn')
       } finally {
         if (id === requestId.current) setLoading(false)
       }
     }, 300)
     return () => { clearTimeout(timer); clearTimeout(wanted) }
-  }, [query, locked])
+  }, [query, locked, retry])
 
   const hasQuery = query.trim().length >= 2
 
@@ -208,7 +213,10 @@ export default function SearchScreen({ navigation, route }) {
         <>
           <LabSection style={[styles.section, { color: colors.muted }]}>{t('PRODUCTS')}</LabSection>
           {loading && !products.length ? <ActivityIndicator color={colors.primary} style={{ marginTop: SPACING.lg }} /> : null}
-          {!loading && !products.length ? (
+          {!loading && !products.length && failed ? (
+            <EmptyState icon="cloud-offline-outline" title={t('Check your connection and try again.')} action={t('Try again')} onAction={() => setRetry(n => n + 1)} />
+          ) : null}
+          {!loading && !products.length && !failed ? (
             <View style={[styles.empty, { borderColor: colors.border }]}>
               <Text style={[GTYPE.body, { color: colors.textSecondary, textAlign: 'center' }]}>
                 {t("We couldn't find this product yet. Try scanning its barcode.")}

@@ -35,11 +35,15 @@ export default function IngredientScreen({ navigation, route }) {
 
   useEffect(() => {
     if (!entry) return
+    // The previous ingredient's products never show, nor arrive late (bug hunt 2026-12-01).
+    let live = true
+    setProducts([])
     setLoading(true)
     productsWithIngredient(entry)
-      .then(setProducts)
+      .then(rows => { if (live) setProducts(rows) })
       .catch(error => logError('IngredientScreen_products', error, { id: entry.id }, 'warn'))
-      .finally(() => setLoading(false))
+      .finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
   }, [entry?.id])
 
   if (!entry) return <Screen back><EmptyState icon="alert-circle-outline" title={t('Ingredient not found')} /></Screen>

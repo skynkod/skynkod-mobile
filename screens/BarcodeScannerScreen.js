@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, Alert, Animated, Easing } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useIsFocused } from '@react-navigation/native'
+import { useIsFocused, useFocusEffect } from '@react-navigation/native'
 import { Screen, Button, EmptyState, useColors } from '../components/ui'
 import { useT } from '../utils/LanguageContext'
 import { lookupBarcode } from '../utils/catalog'
@@ -23,6 +23,8 @@ export default function BarcodeScannerScreen({ navigation, route }) {
   const [permission, requestPermission] = useCameraPermissions()
   const [status, setStatus] = useState('scanning') // scanning | looking | notFound | error | reading | retake | readError
   const busy = useRef(false)
+  // Ready to scan again only once she is back on the scanner (bug hunt 2026-12-01).
+  useFocusEffect(useCallback(() => { busy.current = false }, []))
   const [unknown, setUnknown] = useState(null) // { barcode, brandHint, suggestion }
   // What went wrong with a photo of the ingredient list: a retake tip, or why it couldn't be read.
   const [readNote, setReadNote] = useState(null)
@@ -53,7 +55,7 @@ export default function BarcodeScannerScreen({ navigation, route }) {
     if (result.product || result.notFound) track('scan', { found: !!result.product })
     if (result.product) {
       setStatus('scanning')
-      busy.current = false
+      // busy stays on: no second read while the next page opens (bug hunt 2026-12-01)
       // Opened from the routine builder: the product goes straight into the step.
       const pickFor = route?.params?.pickFor
       if (pickFor) {
@@ -100,6 +102,7 @@ export default function BarcodeScannerScreen({ navigation, route }) {
       if (result.product) {
         track('ingredients_photo', { barcode: !!unknown?.barcode, saved: result.saved, published: result.published })
         scanAgain()
+        busy.current = true // reset when the scanner is back in focus (bug hunt 2026-12-01)
         navigation.navigate('Product', { id: result.product.id || undefined, product: result.product, fromScan: Date.now(), photo: { saved: result.saved, published: result.published } })
         return
       }

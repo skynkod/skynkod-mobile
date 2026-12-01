@@ -1,4 +1,5 @@
 import { ZONE_CONCERNS, EYE_LIP_ONLY } from './skin-issues'
+import { translate } from './i18n'
 // Skynkod compatibility engine.
 //
 // 1. INGREDIENTS describes what common skincare ingredients do (goodFor), how
@@ -69,7 +70,7 @@ export const INGREDIENTS = [
   I('pha', 'PHA', ['gluconolactone', 'lactobionic acid'], 'The gentlest acids: exfoliate with little irritation.', ['Dullness', 'Sensitivity', 'Sensitive'], { tags: ['exfoliant'] }),
   I('azelaic', 'Azelaic acid', ['azelaic acid', 'potassium azeloyl diglycinate'], 'Calms redness, fades marks and helps with breakouts. Safe in pregnancy.', ['Redness', 'Acne', 'Dark spots', 'Sensitivity', 'Rosacea', 'Melasma', 'Inflammatory', 'Comedonal', 'Hormonal'], { irritancy: 1 }),
   I('retinol', 'Retinol', ['retinol', 'retinal', 'retinyl', 'hydroxypinacolone retinoate', 'retinoate', 'retinoic acid', 'adapalene', 'tretinoin', 'tazarotene', 'trifarotene'], 'Vitamin A. Speeds cell renewal for smoother skin, fewer lines and clearer pores.', ['Fine lines', 'Acne', 'Dark spots', 'Large pores', 'Oily', 'Normal', 'Comedonal', 'Inflammatory', 'Hormonal', 'Dark circles'], { irritancy: 3, tags: ['retinoid', 'pregnancy-avoid', 'eczema-trigger', 'rosacea-trigger'] }),
-  I('bakuchiol', 'Bakuchiol', ['bakuchiol'], 'A plant alternative to retinol, gentler on the skin.', ['Fine lines', 'Sensitivity', 'Sensitive', 'Acne']),
+  I('bakuchiol', 'Bakuchiol', ['bakuchiol', 'psoralea corylifolia seed extract'], 'A plant alternative to retinol, gentler on the skin.', ['Fine lines', 'Sensitivity', 'Sensitive', 'Acne']),
   I('benzoyl', 'Benzoyl peroxide', ['benzoyl peroxide'], 'Kills acne bacteria; strong but effective on inflamed breakouts.', ['Acne', 'Inflammatory', 'Oily'], { irritancy: 3, tags: ['drying', 'pregnancy-care'] }),
   I('vitaminc', 'Vitamin C', ['ascorbic acid', 'ascorbyl', 'ascorbic', 'ascorbate'], 'Antioxidant that brightens, fades dark spots and protects from pollution.', ['Dullness', 'Dark spots', 'Fine lines', 'Normal', 'Combination', 'Melasma', 'Dark circles'], { irritancy: 1 }),
   I('arbutin', 'Alpha-arbutin', ['arbutin'], 'Fades dark spots and evens skin tone.', ['Dark spots', 'Melasma']),
@@ -77,11 +78,13 @@ export const INGREDIENTS = [
   I('kojic', 'Kojic acid', ['kojic'], 'Brightens and fades dark spots.', ['Dark spots', 'Melasma'], { irritancy: 2 }),
   // A medicine, not skincare: banned in EU and UK cosmetics, prescription only; long use can darken deeper skin for good (audit 2026-11-30).
   I('hydroquinone', 'Hydroquinone', ['hydroquinone'], 'Strong skin lightener, a prescription medicine.', ['Melasma', 'Dark spots'], { irritancy: 3, tags: ['pregnancy-avoid', 'prescription'] }),
-  I('steroid', 'Corticosteroid', ['clobetasol', 'betamethasone', 'hydrocortisone', 'dexamethasone', 'mometasone', 'fluocinolone'], 'A corticosteroid medicine: only on prescription, never in skincare. Used long, it thins the skin.', [], { irritancy: 0, tags: ['never-cosmetic'] }),
+  I('steroid', 'Corticosteroid', ['clobetasol', 'clobetasone', 'betamethasone', 'hydrocortisone', 'dexamethasone', 'mometasone', 'fluocinolone', 'fluocinonide', 'triamcinolone', 'halobetasol', 'ulobetasol', 'beclomethasone', 'fluticasone', 'desonide', 'prednisolone', 'diflucortolone', 'fluocortolone', 'desoximetasone'], 'A corticosteroid medicine: only on prescription, never in skincare. Used long, it thins the skin.', [], { irritancy: 0, tags: ['never-cosmetic'] }),
+  // Hidden in illegal lightening creams sold online (safety tests, 2026-11-30): banned in cosmetics, toxic through the skin.
+  I('mercury', 'Mercury', ['mercur', 'hydrargyr', 'calomel', 'thimerosal', 'thiomersal'], 'A toxic metal hidden in some illegal lightening creams. Banned in cosmetics.', [], { irritancy: 0, tags: ['never-cosmetic'] }),
   I('peptides', 'Peptides', ['peptide', 'palmitoyl', 'acetyl hexapeptide', 'matrixyl', 'copper tripeptide'], 'Help skin look firmer and smoother.', ['Fine lines', 'Normal', 'Dry']),
   // The three peptides of the eye-care step (Lita, 2026-10-24), each with its study.
   I('argireline', 'Argireline', ['acetyl hexapeptide-8', 'acetyl hexapeptide-3', 'argireline', 'acetyl octapeptide-3'], 'Softens the look of expression lines, like crow’s feet, by calming the small muscle contractions that crease the skin.', ['Fine lines', 'Normal', 'Dry', 'Combination'], { source: { label: 'Blanes-Mira C et al. A synthetic hexapeptide (Argireline) with antiwrinkle activity. Int J Cosmet Sci 2002', url: 'https://pubmed.ncbi.nlm.nih.gov/18498523/' } }),
-  I('matrixyl', 'Matrixyl', ['palmitoyl pentapeptide-4', 'palmitoyl tripeptide-1', 'palmitoyl tetrapeptide-7', 'matrixyl', 'palmitoyl oligopeptide'], 'Signals the skin to make more collagen, for skin that looks firmer and smoother over time.', ['Fine lines', 'Normal', 'Dry', 'Combination', 'Sensitive'], { source: { label: 'Robinson LR et al. Topical palmitoyl pentapeptide provides improvement in photoaged human facial skin. Int J Cosmet Sci 2005', url: 'https://pubmed.ncbi.nlm.nih.gov/18492182/' } }),
+  I('matrixyl', 'Matrixyl', ['palmitoyl pentapeptide-4', 'palmitoyl tripeptide-1', 'palmitoyl tetrapeptide-7', 'palmitoyl tripeptide-38', 'matrixyl', 'palmitoyl oligopeptide'], 'Signals the skin to make more collagen, for skin that looks firmer and smoother over time.', ['Fine lines', 'Normal', 'Dry', 'Combination', 'Sensitive'], { source: { label: 'Robinson LR et al. Topical palmitoyl pentapeptide provides improvement in photoaged human facial skin. Int J Cosmet Sci 2005', url: 'https://pubmed.ncbi.nlm.nih.gov/18492182/' } }),
   I('copperpeptides', 'Copper peptides', ['copper tripeptide-1', 'ghk-cu', 'copper peptide'], 'Help firm thin skin and support its repair. Use them at a different time from pure vitamin C and strong acids.', ['Fine lines', 'Normal', 'Dry', 'Sensitive'], { source: { label: 'Pickart L et al. GHK peptide as a natural modulator of multiple cellular pathways in skin regeneration. Biomed Res Int 2015', url: 'https://pubmed.ncbi.nlm.nih.gov/26236730/' } }),
   I('ferulic', 'Ferulic acid', ['ferulic acid'], 'Antioxidant that boosts vitamins C and E.', ['Fine lines', 'Dullness']),
   I('vitamine', 'Vitamin E', ['tocopherol', 'tocopheryl'], 'Antioxidant that protects and softens.', ['Dry', 'Fine lines', 'Chapped lips']),
@@ -94,7 +97,7 @@ export const INGREDIENTS = [
   I('chemicalspf', 'Chemical UV filters', ['avobenzone', 'butyl methoxydibenzoylmethane', 'octocrylene', 'homosalate', 'octinoxate', 'ethylhexyl methoxycinnamate', 'bemotrizinol', 'bis-ethylhexyloxyphenol', 'ethylhexyl triazone', 'diethylamino hydroxybenzoyl', 'tinosorb', 'uvinul'], 'Absorb UV light; light textures, sometimes sting sensitive eyes.', ['Melasma', 'Dark spots'], { irritancy: 1 }),
 
   // ---------- Watch-outs ----------
-  I('fragrance', 'Fragrance', ['parfum', 'fragrance', 'aroma'], 'Adds scent. Not needed by the skin and a common cause of irritation.', [], { irritancy: 3, tags: ['fragrance', 'rosacea-trigger', 'eczema-trigger', 'perioral-trigger'] }),
+  I('fragrance', 'Fragrance', ['parfum', 'fragrance', 'aroma', 'perfume', 'flavor', 'flavour'], 'Adds scent. Not needed by the skin and a common cause of irritation.', [], { irritancy: 3, tags: ['fragrance', 'rosacea-trigger', 'eczema-trigger', 'perioral-trigger'] }),
   I('allergens', 'Fragrance allergens', ['limonene', 'linalool', 'citral', 'citronellol', 'geraniol', 'eugenol', 'isoeugenol', 'coumarin', 'farnesol', 'benzyl salicylate', 'benzyl benzoate', 'benzyl cinnamate', 'cinnamal', 'cinnamyl alcohol', 'hexyl cinnamal', 'amyl cinnamal', 'hydroxycitronellal', 'alpha-isomethyl ionone', 'butylphenyl methylpropional', 'anise alcohol', 'evernia', 'methyl 2-octynoate'], 'Scent molecules on the EU list of common allergens.', [], { irritancy: 2, tags: ['eu-allergen', 'rosacea-trigger', 'eczema-trigger'] }),
   // Essential oils are fragrance (audit 2026-11-30): only the oils, never the
   // extracts, waters or seed oils of the same plants. Tea tree has its own entry.
@@ -182,10 +185,12 @@ export const findIngredients = (product) => {
   return found
 }
 
+// Accents don't count, and the French name finds it too: "rétinol", "acide hyaluronique" (bug hunt 2026-12-01).
+const plainText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 export const searchIngredients = (query) => {
-  const q = query.trim().toLowerCase()
+  const q = plainText(query.trim())
   if (q.length < 2) return []
-  return INGREDIENTS.filter(i => i.name.toLowerCase().includes(q) || i.match.some(m => m.includes(q) || (q.length > 4 && q.includes(m))))
+  return INGREDIENTS.filter(i => plainText(i.name).includes(q) || plainText(translate('fr', i.name)).includes(q) || i.match.some(m => plainText(m).includes(q) || (q.length > 4 && q.includes(plainText(m)))))
 }
 
 // ---------- The user's profile → what matters ----------
@@ -210,6 +215,9 @@ const profileFacts = (profile) => {
     perioral: conditions.includes('Perioral dermatitis'),
     avoid,
     pregnant,
+    // Treatments she takes (health consent only, from engineProfile): safety tests 2026-11-30.
+    isotretinoin: !!profile?.isotretinoin,
+    rxCream: !profile?.isotretinoin && !!profile?.fragile,
     // From the new sign-up (2026-10-27): only bonuses, plus 2 alerts for deeper skin tones.
     age: profile?.ageRange ?? null,
     menopause: ['during', 'after'].includes(profile?.menopause),
@@ -290,8 +298,15 @@ const personalFlags = (entry, facts) => {
       detail: PREGNANCY_CARE_DETAIL[entry.id] || 'Check with your doctor or midwife.',
     })
   }
+  // Isotretinoin by mouth: no acid, exfoliant or retinoid on top of it (rulebook X1, safety tests 2026-11-30).
+  if (facts.isotretinoin && (has('exfoliant') || has('retinoid') || entry.id === 'benzoyl')) {
+    out.push({ level: 'avoid', text: `Not with your isotretinoin treatment: ${lower}`, detail: 'Isotretinoin already makes the skin very dry and fragile. Dermatologists advise no acids, exfoliants or retinoids on top of it while you take it. Ask your dermatologist.', alternatives: ['ceramides', 'panthenol'] })
+  } else if (facts.rxCream && (has('exfoliant') || has('retinoid'))) {
+    out.push({ level: 'care', safety: true, text: `Ask your doctor before adding ${lower} to your prescribed cream`, detail: 'Your prescription skin cream already works on your skin. An acid or a retinoid on top of it can irritate: check with your doctor first.' })
+  }
   // Medicines, not skincare (audit 2026-11-30).
-  if (has('never-cosmetic')) out.push({ level: 'avoid', text: `Contains a ${lower}, a medicine that has no place in skincare`, detail: 'Corticosteroids are prescription medicines. In a cream sold as skincare they are illegal, and used for weeks they thin the skin and can cause spots and stretch marks. Ask a doctor or pharmacist.' })
+  if (has('never-cosmetic') && entry.id === 'mercury') out.push({ level: 'avoid', text: 'Contains mercury, a toxic metal banned in cosmetics', detail: 'Mercury is found in some illegal lightening creams sold online. It passes through the skin and can harm the kidneys and nerves. Stop using it and ask a doctor or pharmacist.' })
+  else if (has('never-cosmetic')) out.push({ level: 'avoid', text: `Contains a ${lower}, a medicine that has no place in skincare`, detail: 'Corticosteroids are prescription medicines. In a cream sold as skincare they are illegal, and used for weeks they thin the skin and can cause spots and stretch marks. Ask a doctor or pharmacist.' })
   if (has('prescription')) {
     if (facts.deep && !facts.pregnant) out.push({ level: 'avoid', text: `${name} is risky on deeper skin tones`, detail: 'Used for months, hydroquinone can leave a lasting blue-grey darkening (ochronosis), most often on deeper skin. It is banned in EU and UK cosmetics and is a prescription medicine: only with a dermatologist.', alternatives: ['azelaic', 'txa', 'niacinamide', 'vitaminc'] })
     else out.push({ level: 'care', safety: true, text: `${name} is a prescription medicine`, detail: 'It is banned in EU and UK cosmetics and should be used only with a dermatologist, for a limited time.' })
@@ -445,6 +460,8 @@ export const productMatch = (product, profile) => {
   for (const { entry, weight, pos } of found) {
     const helps = entry.goodFor.filter(g => facts.mine.includes(g))
     if (!helps.length) continue
+    // A medicine is never a reason to like a product (bug hunt 2026-12-01).
+    if (entry.tags.includes('prescription') || entry.tags.includes('never-cosmetic')) continue
     // A trace at the very end of the list (usually under 1%) isn't a benefit, except
     // for actives that work at tiny doses (audit 2026-10-28). Safety rules still read every position.
     if (!partial && pos >= 20 && !LOW_DOSE.includes(entry.id)) continue
@@ -477,12 +494,21 @@ export const productMatch = (product, profile) => {
       else cares.push({ entry, text: f.text, detail: f.detail, level: 'patch', safety: !!f.safety })
     }
   }
+  // A strong peel at home (20% or more of AHA, or TCA): burns and dark marks, a dermatologist's job (bug hunt 2026-12-01).
+  const acidIn = found.find(f => ['glycolic', 'lactic', 'mandelic', 'salicylic'].includes(f.entry.id))
+  if ((acidIn && strength >= 20) || /\btca\b|trichloroacetic/.test(name) || [...productList(product).full].some(i => i.includes('trichloroacetic'))) {
+    cares.push({ entry: acidIn?.entry || { id: 'strong-peel', name: 'Peel' }, text: 'A strong peel: at home it can burn and leave dark marks', detail: 'Peels this strong are best done by a dermatologist. At home, a gentle acid 2 or 3 evenings a week is safer.', level: 'patch', safety: true })
+  }
   // Pregnancy: no high-strength salicylic acid and no peels (rulebook G3, audit 2026-11-30).
   const bha = found.find(f => f.entry.id === 'salicylic')
   if (facts.pregnant && bha && (strength >= 3 || /\bpeel/.test(name))) {
     cares.splice(0, cares.length, ...cares.filter(c => c.entry !== bha.entry))
     avoid.push({ entry: bha.entry, text: 'Salicylic peels and high strengths are best avoided while pregnant or breastfeeding', detail: 'Low-strength salicylic acid is generally considered fine, but peels and strong salicylic acid are not. Azelaic acid or a gentle AHA are safer choices.', alternatives: ['azelaic', 'lactic', 'mandelic'] })
   }
+
+  // Prescription retinoids (tretinoin, adapalene, tazarotene…) are medicines: never a plain "yes" (safety tests, 2026-11-30).
+  const rxRetinoid = (() => { const l = productList(product); return [...l.full, ...l.key].find(i => /tretinoin|retinoic acid|tazarotene|trifarotene|adapalene/.test(i)) })()
+  if (rxRetinoid && !avoid.some(a => a.entry.id === 'retinol')) cares.push({ entry: { id: 'rx-retinoid', name: rxRetinoid }, text: 'This retinoid is a prescription medicine', detail: 'Tretinoin, adapalene, tazarotene and trifarotene are medicines: use them only as your doctor prescribed, and never while pregnant or breastfeeding.', level: 'patch', safety: true })
 
   // Her product preferences (Lita, 2026-10-27): fragrance-free and vegan are hard no's for her.
   if (facts.prefs.includes('fragrance_free')) {
@@ -507,10 +533,11 @@ export const productMatch = (product, profile) => {
   // by name in the ingredient list and through the guide's own names for it.
   const { full, key } = productList(product)
   for (const term of facts.avoid.filter(a => !AVOID_TAGS[a])) {
-    const t = String(term).trim().toLowerCase()
+    // Typed by hand: extra spaces and a short name in brackets ("Methylisothiazolinone (MIT)") don't stop the check (bug hunt 2026-12-01).
+    const t = bareInci(String(term).trim().toLowerCase()) || String(term).trim().toLowerCase()
     if (t.length < 3) continue
     const known = searchIngredients(t)
-    const hit = [...full, ...key].find(inci => inci.includes(t)) || found.find(f => known.includes(f.entry))?.inci
+    const hit = [...full, ...key].find(inci => inci.includes(t) || bareInci(inci).includes(t)) || found.find(f => known.includes(f.entry))?.inci
     const label = t.charAt(0).toUpperCase() + t.slice(1)
     if (hit) avoid.push({ entry: { id: `custom-${t}`, name: label }, text: `Contains ${t}, which you want to avoid`, detail: `You told us to avoid ${t}. We check every ingredient of every product for you, so you don't have to read the small print.`, alternatives: [] })
     else if (partial) cares.push({ entry: { id: `custom-${t}`, name: label }, text: `Full ingredient list missing, so we can't check for ${t}`, detail: `You told us to avoid ${t}. Check the box before using it.`, level: 'patch' })
@@ -556,7 +583,7 @@ export const productMatch = (product, profile) => {
 
   // Her priorities (main, then secondary concern) lead: a product that targets
   // them says so first, and ranks a little higher (Lita, 2026-10-24).
-  const targets = concern => concern && facts.mine.includes(concern) && found.find(f => f.pos <= 12 && (f.entry.goodFor || []).includes(concern))
+  const targets = concern => concern && facts.mine.includes(concern) && found.find(f => f.pos <= 12 && !f.entry.tags.includes('prescription') && !f.entry.tags.includes('never-cosmetic') && (f.entry.goodFor || []).includes(concern))
   const mainHit = targets(profile?.priority)
   const secondHit = !mainHit && targets(profile?.secondary)
   const priority = mainHit ? { level: 'main', concern: profile.priority, ingredient: mainHit.entry.name } : secondHit ? { level: 'second', concern: profile.secondary, ingredient: secondHit.entry.name } : null

@@ -1,8 +1,18 @@
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getLocales } from 'expo-localization'
-import { translate, SUPPORTED_LANGUAGES } from './i18n'
+import { translate, SUPPORTED_LANGUAGES, setCurrentLanguage } from './i18n'
 import { logError } from './errorLogger'
+
+// The reminders already planned are written in a language: plan them again in the new one (bug hunt 2026-12-01).
+const resyncReminders = async () => {
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem('skynkod_user')) || 'null')
+    if (saved?.userId) await require('./notifications').syncSmartReminders(saved.userId)
+  } catch (error) {
+    logError('LanguageContext_resyncReminders', error, {}, 'warn')
+  }
+}
 
 const LanguageContext = createContext()
 
@@ -18,6 +28,8 @@ const deviceLanguage = () => {
 
 export const LanguageProvider = ({ children }) => {
   const [language, setLanguage] = useState(deviceLanguage)
+  // Product names follow the app's language (2026-12-01).
+  useEffect(() => { setCurrentLanguage(language) }, [language])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -42,6 +54,7 @@ export const LanguageProvider = ({ children }) => {
     try {
       setLanguage(lang)
       await AsyncStorage.setItem('skynkod_language', lang)
+      resyncReminders()
     } catch (error) {
       await logError('LanguageContext_setLanguage', error, { lang }, 'error')
     }
@@ -52,6 +65,7 @@ export const LanguageProvider = ({ children }) => {
     try {
       setLanguage(deviceLanguage())
       await AsyncStorage.removeItem('skynkod_language')
+      resyncReminders()
     } catch (error) {
       await logError('LanguageContext_useDeviceLanguage', error, {}, 'error')
     }

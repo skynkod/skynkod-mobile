@@ -29,6 +29,35 @@ const ZONE_TIPS = {
 
 const dayOfYear = (date) => Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000)
 
+// The morning after a short night (Lita, 2026-12-01): real tips for a fresher face,
+// three a morning: one for the eyes, one for hydration, one for glow or care.
+export const isShortNight = (hours, quality) => (hours != null && Number(hours) < 6) || quality === 'bad'
+const SHORT_NIGHT = {
+  eyes: [
+    'Puffy eyes? Press something cold on them for a minute: a spoon from the fridge or a cold wet flannel. Cold brings the swelling down.',
+    'Eye patches from the fridge: 10 minutes while you get ready, then your eye cream. Caffeine patches help the puffiness go down.',
+  ],
+  water: [
+    'Start with a big glass of water: after a short night you’re often a little dehydrated, and a tired face shows it.',
+    'Hydrating serum on damp skin, then your moisturizer: well-hydrated skin looks less tired.',
+  ],
+  glow: [
+    'One minute of gentle massage with your moisturizer, from the middle of your face outwards: it helps the puffiness go down.',
+    'For a brighter face: a touch of cream blush on your cheeks, and a little concealer only at the inner corner of your eyes.',
+    'Tired skin reacts more easily: no scrub and no new product today, and your sunscreen as always.',
+    'Tonight, try to go to bed 30 minutes earlier with your head a little raised: less puffiness tomorrow.',
+  ],
+}
+// `eyePatches`: she owns eye patches, so they come first for the eyes.
+export const shortNightTips = ({ date = new Date(), eyePatches = false } = {}) => {
+  const d = dayOfYear(date)
+  return [
+    eyePatches ? SHORT_NIGHT.eyes[1] : SHORT_NIGHT.eyes[d % 2],
+    SHORT_NIGHT.water[d % 2],
+    SHORT_NIGHT.glow[d % SHORT_NIGHT.glow.length],
+  ]
+}
+
 // `sleptHours`: last night, from her morning answer. A short night comes first in the evening.
 // `zones`: where she gets breakouts, from her sign-up.
 export const tipOfTheMoment = ({ period, date = new Date(), sleptHours = null, zones = [] }) => {

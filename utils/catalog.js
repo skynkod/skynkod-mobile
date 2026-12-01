@@ -1,11 +1,19 @@
 import { supabase } from './supabase'
+import { currentLanguage } from './i18n'
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL
-const FIELDS = 'id,name,brand,category,photo_url,image_url,key_ingredients,ingredients,ingredients_text,barcode,source'
+const FIELDS = 'id,name,name_fr,name_en,brand,category,photo_url,image_url,key_ingredients,ingredients,ingredients_text,barcode,source'
 
 // Body and hand care products are in the catalogue but hidden until Skynkod
 // adds body care next to skincare: set this to true to show them everywhere.
+// Each product's name in the app's language (Lita, 2026-12-01): name_fr / name_en, else its own name.
+const named = p => (p ? { ...p, name: (currentLanguage() === 'fr' ? p.name_fr : p.name_en) || p.name } : p)
+const allNamed = list => (list || []).map(named)
 export const BODY_CARE_ENABLED = false
+// Medicines in the catalogue (Lita, 2026-12-01): source 'medicine_rx' (on prescription) or
+// 'medicine_otc' (without). Shown when she looks for them; never suggested on their own.
+export const isMedicine = p => /^medicine_/.test(p?.source || '')
+export const isPrescription = p => p?.source === 'medicine_rx'
 const HIDDEN_CATEGORIES = BODY_CARE_ENABLED ? [] : ['body', 'hand care']
 export const isHiddenCategory = category => HIDDEN_CATEGORIES.includes(category)
 const visible = request => (HIDDEN_CATEGORIES.length
@@ -27,7 +35,17 @@ export const searchProducts = async (query, categories) => {
   if (categories?.length) request = request.in('category', categories)
   const { data, error } = await request.order('photo_url', { ascending: true, nullsFirst: false }).limit(30)
   if (error) throw error
-  return data || []
+  return allNamed(data)
+}
+
+// Medicines with one of these ingredients (Lita, 2026-12-01): leads to discuss with a dermatologist.
+export const medicinesWith = async (keywords, limit = 12) => {
+  const words = keywords.map(k => safe(k)).filter(Boolean)
+  if (!words.length) return []
+  const { data, error } = await supabase.from('products').select(FIELDS).like('source', 'medicine_%')
+    .or(words.map(w => `ingredients_text.ilike.%${w}%`).join(',')).limit(limit)
+  if (error) throw error
+  return allNamed(data)
 }
 
 // Products containing one of the guide ingredient's INCI names.
@@ -37,14 +55,14 @@ export const productsWithIngredient = async (entry, limit = 20) => {
   if (!filters.length) return []
   const { data, error } = await visible(supabase.from('products').select(FIELDS).or(filters.join(','))).limit(limit)
   if (error) throw error
-  return data || []
+  return allNamed(data)
 }
 
 // Products of the given categories, for a routine step's top picks.
 export const productsByCategory = async (categories, limit = 80) => {
   const { data, error } = await visible(supabase.from('products').select(FIELDS).in('category', categories)).limit(limit)
   if (error) throw error
-  return data || []
+  return allNamed(data)
 }
 
 // Every product of these categories, in a fixed order (Rekod, 2026-10-25): the
@@ -54,7 +72,7 @@ export const allProductsByCategory = async (categories) => {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await visible(supabase.from('products').select(FIELDS).in('category', categories)).order('id').range(from, from + 999)
     if (error) throw error
-    out.push(...(data || []))
+    out.push(...allNamed(data))
     if (!data || data.length < 1000) return out
   }
 }
@@ -63,13 +81,13 @@ export const getProductsByIds = async (ids) => {
   if (!ids.length) return []
   const { data, error } = await supabase.from('products').select(FIELDS).in('id', ids)
   if (error) throw error
-  return data || []
+  return allNamed(data)
 }
 
 export const getProduct = async (id) => {
   const { data, error } = await supabase.from('products').select(FIELDS).eq('id', id).single()
   if (error) throw error
-  return data
+  return named(data)
 }
 
 // Barcode → product, through the backend. An unknown barcode comes back with
@@ -88,7 +106,7 @@ export const lookupBarcode = async (barcode) => {
     if (!response.ok || !data.product) return { error: data.error || `HTTP ${response.status}` }
     // A hidden (body care) product is treated as not in the catalogue yet.
     if (isHiddenCategory(data.product.category)) return { notFound: true, brandHint: data.product.brand || null }
-    return { product: data.product }
+    return { product: named(data.product) }
   } catch (error) {
     return { error: error.message }
   }
@@ -112,6 +130,12 @@ export const addToMyProducts = async (userId, product, status = 'owned') => {
     category: product.category,
     status,
   })
+  // Added at the same moment by another screen: the row is there now, only the status changes (bug hunt 2026-12-01).
+  if (error?.code === '23505') {
+    const { error: again } = await supabase.from('user_products').update({ status }).eq('user_id', userId).eq('product_id', product.id)
+    if (again) throw again
+    return
+  }
   if (error) throw error
 }
 

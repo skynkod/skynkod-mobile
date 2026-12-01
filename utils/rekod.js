@@ -6,7 +6,7 @@
 
 import { supabase } from './supabase'
 import { findIngredients, productMatch, isUnsuitable, getIngredient } from './ingredients-guide'
-import { allProductsByCategory, getMyProducts, addToMyProducts, getProductsByIds } from './catalog'
+import { allProductsByCategory, getMyProducts, addToMyProducts, getProductsByIds, isMedicine } from './catalog'
 import { saveRoutine } from './routines-service'
 import { getUserProfile } from './supabase'
 import { engineProfile } from './skin-quiz'
@@ -17,7 +17,7 @@ import { fitsConcern, GENTLE_CONCERNS } from './buy-advice'
 import { textureFor, planPrecautions, morningCleanse, isThermal, isRich, isV2 } from './rekod-schedule'
 import { planMix, amChoice, acidWant, MIX_WANT } from './rekod-mix'
 import { careFor, hiddenGauges, doctorStep } from './rekod-care'
-import { sunscreenOk, tintTip, TINT_TIP } from './sunscreen'
+import { sunscreenOk, tintTip, TINT_TIP, spfOf } from './sunscreen'
 import { loadState } from './cloud-state'
 import { purgeRunning } from './purge-core'
 import { skinDay } from './skin-day'
@@ -40,6 +40,8 @@ export {
 
 // `ids` present in the product; for an active, high enough in the list to matter
 // (the tail of an INCI list is under ~1%).
+// Routines, options and alternatives never pick a medicine by themselves (Lita, 2026-12-01).
+const skincareByCategory = async (categories) => (await allProductsByCategory(categories)).filter(p => !isMedicine(p))
 const has = (product, ids, maxPos = 99) => findIngredients(product).some(f => ids.includes(f.entry.id) && f.pos <= maxPos)
 const STRONG = ['retinol', 'glycolic', 'salicylic', 'lactic', 'mandelic', 'benzoyl', 'azelaic']
 // A gentle step never hides a strong active (audit 2026-10-25: a "retinol
@@ -158,7 +160,7 @@ const chooser = async (userId, profile, pref = 'own', v2 = false) => {
     const key = categories.join('|')
     // A catalogue that didn't load is an error, never "no product": an empty answer
     // would save an empty routine over the right one (audit 2026-12-02).
-    cache[key] = cache[key] || (await allProductsByCategory(categories)).filter(allowed)
+    cache[key] = cache[key] || (await skincareByCategory(categories)).filter(allowed)
     // Her own 100% safe product, else a 100% safe one from the catalogue; a
     // "not 100% safe" product only when nothing safe exists anywhere.
     const own = pickFrom(ownList, profile, { ...o, level: 'safe' })
@@ -347,7 +349,8 @@ const stepFrom = (key, action, choice, extra = {}, want = []) => {
     acks: null,
     issues: choice?.issues || [],
     want,
-    why: !choice ? 'No product in our catalogue is safe enough for your skin for this step yet. We’re adding more every week.'
+    why: !choice && key === 'sunscreen' ? 'No sunscreen in our catalogue is safe enough for your skin yet. Keep wearing one you know suits you every morning: your retinol and acid nights need it.'
+      : !choice ? 'No product in our catalogue is safe enough for your skin for this step yet. We’re adding more every week.'
       : main ? `${main.name}: ${main.what}`
       // A base step whose ideal active isn't in any 100% safe product: say so honestly.
       : want.length && ROLE_WHY[key] && !['sunscreen'].includes(key) ? `${ROLE_WHY[key]} The ideal for your goals would also contain ${getIngredient(want[0])?.name?.toLowerCase() || want[0]}, but no product with it is 100% safe for your skin yet.`
@@ -602,23 +605,109 @@ export const decideStep = (plan, period, step, decision) => {
 export const findSafeAlternative = async (userId, step) => {
   const profile = await loadProfile(userId)
   const cats = step.cats || [step.key === 'treatment' || step.key === 'exfoliant' ? 'serum' : step.key]
-  const candidates = (await allProductsByCategory(cats).catch(() => [])).filter(p => p.id !== step.product_id)
+  const candidates = (await skincareByCategory(cats).catch(() => [])).filter(p => p.id !== step.product_id)
   const strong = ['exfoliant', 'treatment'].includes(step.key)
   const opts = { strictOnly: true, avoidHarsh: !strong, noStrong: !strong, reject: step.key === 'sunscreen' ? p => !sunscreenOk(p) : null }
+  // The same job as the step's product first (Lita, 2026-12-01), then what contains its active with others.
+  const [mine] = step.product_id ? await getProductsByIds([step.product_id]).catch(() => []) : []
+  if (mine) {
+    const job = sameJob(mine, candidates)
+    if (job.kind !== 'basic') {
+      const same = pickFrom(job.same, profile, opts)
+      if (same) return { product: same, owned: false, issues: [] }
+      const close = pickFrom(job.close, profile, opts)
+      return close ? { product: close, owned: false, issues: [], note: CLOSE_NOTE[job.kind], label: CLOSE_LABEL[job.kind], params: { active: job.active } } : null
+    }
+  }
   const found = pickFrom(candidates, profile, { ...opts, want: step.want || [] }) || pickFrom(candidates, profile, opts)
   return found ? { product: found, owned: false, issues: [] } : null
 }
 
 // Up to `n` other 100% safe products for a step, with the same active: the
 // best match first, and the gentlest one labelled (fewest irritating ingredients).
+// A product's main active: the one in its name first ("Niacinamide 5%…"),
+// else the first real active of the list (not a basic like glycerin).
+const mainActiveOf = (product) => {
+  const name = (product.name || '').toLowerCase()
+  // The precise active wins over its family: Matrixyl, not "peptides" (Lita, 2026-12-01).
+  const all = findIngredients(product).filter(f => f.pos <= 10 && f.entry.goodFor?.length && !BASICS.includes(f.entry.id))
+  const found = all.some(f => SPECIFIC_PEPTIDES.includes(f.entry.id)) ? all.filter(f => f.entry.id !== 'peptides') : all
+  const byName = found.filter(f => name.includes(f.entry.name.toLowerCase().split(' (')[0]))
+  const byMatch = found.filter(f => (f.entry.match || []).some(m => name.includes(m)))
+  return (byName[0] || byMatch[0] || found.sort((a, b) => a.pos - b.pos)[0])?.entry || null
+}
+const SPECIFIC_PEPTIDES = ['matrixyl', 'argireline', 'copperpeptides']
+// "The same job" (Lita, 2026-12-01), for every product of every category: a replacement
+// has the same main active at a similar dose (as high in the ingredient list, the same %
+// on the label first); a sunscreen the same protection with the same kind of filters; a
+// product with no real active (a plain cleanser or cream) the same kind of product.
+// `same` are true equivalents, `close` contain it with other actives (said plainly).
+const mineralOf = p => has(p, ['zincoxide', 'titanium'], 6)
+const doseOf = p => (p?.name || '').match(/(\d+(?:[.,]\d+)?)\s?%/)?.[1] || null
+export const sameJob = (mine, candidates) => {
+  if (mine?.category === 'sunscreen') {
+    const spf = spfOf(mine) || 0
+    const same = candidates.filter(p => (spfOf(p) || 0) >= spf && mineralOf(p) === mineralOf(mine))
+    const close = candidates.filter(p => !same.includes(p) && (spfOf(p) || 0) >= Math.min(spf || 30, 30))
+    return { kind: 'sunscreen', active: null, spf, same, close }
+  }
+  const main = mine ? mainActiveOf(mine) : null
+  if (!main) return { kind: 'basic', active: null, same: candidates, close: [] }
+  const pos = findIngredients(mine).find(f => f.entry.id === main.id)?.pos ?? 5
+  const maxPos = Math.max(5, pos + 2)
+  const dose = doseOf(mine)
+  const byDose = list => (dose ? [...list.filter(p => (p.name || '').includes(`${dose}%`)), ...list.filter(p => !(p.name || '').includes(`${dose}%`))] : list)
+  // The label counts too: "10% Matrixyl" on the box is the same dose even when the
+  // peptide itself sits low in the ingredient list (Lita, 2026-12-01).
+  const named = p => { const n = (p.name || '').toLowerCase(); return n.includes(main.name.toLowerCase().split(' (')[0]) || (main.match || []).some(m => n.includes(m)) }
+  const labelled = p => !!dose && (p.name || '').includes(`${dose}%`) && named(p) && has(p, [main.id])
+  // Low-dose actives (ceramides, Thiamidol, HPR, resveratrol, copper peptides) sit far down every
+  // list: when both labels name the active, that counts as the same job too (catalogue check, 2026-12-01).
+  const bothNamed = p => named(mine) && named(p) && has(p, [main.id])
+  const same = byDose(candidates.filter(p => has(p, [main.id], maxPos) || labelled(p) || bothNamed(p)))
+  const close = candidates.filter(p => !same.includes(p) && has(p, [main.id], 15))
+  return { kind: 'active', active: main.name.split(' (')[0], same, close }
+}
+// What a product's job is, to ask Koda for the same one on the web.
+export const jobOf = (product) => {
+  if (!product) return null
+  if (product.category === 'sunscreen') return { kind: 'sunscreen', spf: spfOf(product) || null, mineral: mineralOf(product) }
+  const main = mainActiveOf(product)
+  return main ? { kind: 'active', active: main.name.split(' (')[0], dose: doseOf(product) } : null
+}
+// How a replacement is labelled, so she knows exactly what she's getting.
+const SAME_LABEL = { active: 'Same active, similar dose', sunscreen: 'Same protection, same kind of filters' }
+const CLOSE_LABEL = { active: 'Also contains {active}, with other actives', sunscreen: 'Same protection or more, with other filters' }
+const CLOSE_NOTE = { active: 'Less concentrated than yours: a good fallback, not an exact match.', sunscreen: 'Different filters: the texture and finish may feel different.' }
+
 export const optionsForStep = async (userId, step, n = 2) => {
   const profile = await loadProfile(userId)
   const cats = step.cats || [step.key === 'treatment' || step.key === 'exfoliant' ? 'serum' : step.key]
   const strong = ['exfoliant', 'treatment'].includes(step.key)
-  const want = step.want || []
-  const pool = (await allProductsByCategory(cats).catch(() => []))
-    .filter(p => p.id !== step.product_id && isSafeFor(p, profile) && (!want.length || has(p, want, 8)) && (strong || (!harsh(p) && !isStrong(p))) && (step.key !== 'sunscreen' || sunscreenOk(p)))
+  const usable = p => p.id !== step.product_id && isSafeFor(p, profile) && (strong || (!harsh(p) && !isStrong(p))) && (step.key !== 'sunscreen' || sunscreenOk(p))
   const irritancy = p => findIngredients(p).reduce((a, f) => a + (f.entry.irritancy || 0), 0)
+  const all = (await skincareByCategory(cats).catch(() => [])).filter(usable)
+  const best = list => list.map(p => ({ p, score: productMatch(p, profile).score || 0 })).sort((a, b) => b.score - a.score || a.p.id - b.p.id).map(r => r.p)
+
+  // A step with a product: the other options do the same job as it (Lita, 2026-12-01).
+  const [mine] = step.product_id ? await getProductsByIds([step.product_id]).catch(() => []) : []
+  if (mine) {
+    const job = sameJob(mine, all)
+    if (job.kind !== 'basic') {
+      // The dose order of `same` comes first, then her skin's match.
+      const same = job.same.slice(0, n)
+      const close = same.length < n ? best(job.close).slice(0, n - same.length) : []
+      const params = { active: job.active, spf: job.spf }
+      if (!same.length && !close.length) return [{ none: true, kind: job.kind, active: job.active }]
+      return [
+        ...same.map(p => ({ product: p, kind: 'same', label: SAME_LABEL[job.kind], params })),
+        ...close.map(p => ({ product: p, kind: 'close', label: CLOSE_LABEL[job.kind], params, note: CLOSE_NOTE[job.kind] })),
+      ]
+    }
+  }
+
+  const want = step.want || []
+  const pool = all.filter(p => !want.length || has(p, want, 8))
   const ranked = pool.map(p => ({ p, score: productMatch(p, profile).score || 0, irr: irritancy(p) })).sort((a, b) => b.score - a.score || a.p.id - b.p.id)
   const picks = ranked.slice(0, n).map(r => r.p)
   const gentlest = [...ranked].sort((a, b) => a.irr - b.irr || b.score - a.score)[0]?.p
@@ -631,25 +720,26 @@ export const optionsForStep = async (userId, step, n = 2) => {
 export const safeAlternativeFor = async (userId, product) => {
   const profile = await loadProfile(userId)
   if (isSafeFor(product, profile)) return { safe: true, alternative: null }
-  // The product's main active: the one in its name first ("Niacinamide 5%…"),
-  // else the first real active of the list (not a basic like glycerin).
-  const name = (product.name || '').toLowerCase()
-  const found = findIngredients(product).filter(f => f.pos <= 10 && f.entry.goodFor?.length && !BASICS.includes(f.entry.id))
-  const inName = found.filter(f => name.includes(f.entry.name.toLowerCase().split(' (')[0]) || (f.entry.match || []).some(m => name.includes(m)))
-  const main = (inName[0] || found.sort((a, b) => a.pos - b.pos)[0])?.entry || null
   const strong = has(product, STRONG, 12)
   const related = ['serum', 'moisturizer', 'toner']
   const cats = related.includes(product.category) ? [product.category, ...related.filter(c => c !== product.category)] : [product.category]
-  // Cleansers and sunscreens are judged on their role; other products on their active.
-  const basicRole = ['cleanser', 'sunscreen'].includes(product.category)
-  const opts = { strictOnly: true, avoidHarsh: !strong, noStrong: !strong, want: main ? [main.id] : [], wantRequired: !!main && !basicRole, reject: product.category === 'sunscreen' ? p => !sunscreenOk(p) : null }
-  // Same kind of product first, then a close kind (a serum for a cream…).
+  const opts = { strictOnly: true, avoidHarsh: !strong, noStrong: !strong, reject: product.category === 'sunscreen' ? p => !sunscreenOk(p) : null }
+  // The same job (same active at a similar dose, or the same protection), the same kind
+  // of product first, then a close kind; then what contains it with other actives, said so.
+  let job = null
   for (const cat of cats) {
-    const candidates = (await allProductsByCategory([cat]).catch(() => [])).filter(p => p.id !== product.id)
-    const alt = pickFrom(candidates, profile, opts)
-    if (alt) return { safe: false, alternative: alt, active: alt && main && has(alt, [main.id], 10) ? main.name.split(' (')[0] : null }
+    const candidates = (await skincareByCategory([cat]).catch(() => [])).filter(p => p.id !== product.id)
+    job = sameJob(product, candidates)
+    const alt = pickFrom(job.same, profile, opts)
+    if (alt) return { safe: false, alternative: alt, active: job.active, kind: job.kind, close: false }
   }
-  return { safe: false, alternative: null, active: main && !basicRole ? main.name.split(' (')[0] : null }
+  for (const cat of cats) {
+    const candidates = (await skincareByCategory([cat]).catch(() => [])).filter(p => p.id !== product.id)
+    const j = sameJob(product, candidates)
+    const alt = pickFrom(j.close, profile, opts)
+    if (alt) return { safe: false, alternative: alt, active: j.active, kind: j.kind, close: true }
+  }
+  return { safe: false, alternative: null, active: job?.active || null, kind: job?.kind || null }
 }
 
 // "Probably not" because it targets another concern: a 100% safe product of the
@@ -659,7 +749,7 @@ export const concernAlternativeFor = async (userId, product, concern, owned = []
   // Never an acid, retinol or another strong active for dryness or sensitivity, even a gentle PHA.
   const gentle = !!GENTLE_CONCERNS[concern]
   const strong = has(product, STRONG, 12) && !gentle
-  const candidates = (await allProductsByCategory([product.category]).catch(() => [])).filter(p => p.id !== product.id)
+  const candidates = (await skincareByCategory([product.category]).catch(() => [])).filter(p => p.id !== product.id)
   return pickFrom(candidates, profile, { strictOnly: true, avoidHarsh: !strong, noStrong: !strong, reject: p => (gentle && has(p, [...STRONG, 'pha'])) || !fitsConcern(p, { concern, profile, owned }) })
 }
 
@@ -670,7 +760,23 @@ export const stepWithProduct = async (userId, step, product) => {
   const unsafe = !isSafeFor(product, profile) && !isAcceptable(product, profile)
   // custom: the user's own change, kept when the routine is rebuilt.
   const next = stepFrom(step.key, step.action, choice, { days: step.days, night: step.night, cats: step.cats, custom: true }, step.want || [])
-  return unsafe ? { ...next, issues: [{ level: 'avoid', text: 'Not recommended for your skin', detail: 'You chose this product yourself: we advise against it for your skin.' }, ...next.issues] } : next
+  if (!unsafe) return next
+  // Always the real reason, not only "not recommended" (Lita, 2026-12-01).
+  const why = reasonsAgainst(product, profile)
+  return { ...next, issues: [...(why.length ? why : [{ level: 'avoid', text: 'Not recommended for your skin', detail: 'You chose this product yourself: we advise against it for your skin.' }]), ...next.issues] }
+}
+
+// Why the engine advises against a product for her: no full ingredient list, her
+// own answers (allergies, pregnancy, treatments), or an ingredient her skin reacts to.
+const reasonsAgainst = (product, profile) => {
+  if (!product?.ingredients_text) return [{ level: 'avoid', text: 'We don’t have its full ingredient list yet, so we can’t check it for your skin.', detail: '' }]
+  const m = productMatch(product, profile || {})
+  const all = [
+    ...(m.avoid || []).map(a => ({ level: 'avoid', text: a.text, detail: a.detail || '' })),
+    ...(m.triggers || []).filter(t => t.level === 'avoid').map(t => ({ level: 'avoid', text: t.text, detail: t.detail || '' })),
+    ...(m.care || []).filter(c => c.safety).map(c => ({ level: 'avoid', text: c.text, detail: c.detail || '' })),
+  ]
+  return all.filter((r, i) => all.findIndex(x => x.text === r.text) === i)
 }
 
 // Saves a changed step into the user's current routine.
@@ -723,6 +829,8 @@ const currentRoutine = async (userId) => {
 // Rebuilds a member's routine with the latest rules and catalogue, keeping the
 // products she chose herself. Saves only when something changed.
 export const refreshRekodRoutine = async (userId, plan) => {
+  // The web showcase (development only) shows its sample routine as it is.
+  if (globalThis.__SKYNKOD_SHOWCASE) return currentRoutine(userId)
   const profile = await loadProfile(userId)
   const flags = { reactive: isReactive(profile), fragile: !!profile.fragile }
   const fresh = await buildRekodRoutine(userId, { ...plan, ...flags }, profile)
@@ -904,7 +1012,10 @@ export const resumeRekod = async (userId, plan) => {
 
 // "A little" at the end: 4 more weeks at the same pace, then a new look.
 export const extendRekod = async (userId, plan, weeks = 4) => {
-  const next = { ...plan, extraWeeks: (plan.extraWeeks || 0) + weeks, endAnswer: null }
+  // Counted from this week, not the original end: opened weeks late she still gets 4 weeks (bug hunt 2026-12-01).
+  const extra = plan.extraWeeks || 0
+  const baseWeeks = planWeeks(plan) - extra
+  const next = { ...plan, extraWeeks: Math.max(extra, weekOf(plan) - 1 - baseWeeks) + weeks, endAnswer: null }
   await saveRekodPlan(userId, next)
   return next
 }

@@ -8,9 +8,13 @@ import { useT } from '../utils/LanguageContext'
 import { Screen, Card, Input, Button, Banner, SegmentedControl, useColors } from '../components/ui'
 import { SPACING, TYPE } from '../utils/theme'
 import { GlossyScope, GTYPE, GFW } from '../components/glossy'
+
 import { readAuthParams, socialProviders, signInWithGoogle, signInWithApple } from '../utils/social-auth'
 import { PASSWORD_RULE, PASSWORD_HINT, passwordOk } from '../utils/password-rules'
 import { useHumanCheck } from '../components/HumanCheck'
+
+// Reset links already used in this run of the app.
+const handledLinks = new Set()
 
 const LOGO = require('../assets/images/skynkod-logo.png')
 
@@ -44,6 +48,9 @@ function LoginScreenInner({ onLogin, onNew }) {
   const recoveryUrl = Linking.useLinkingURL()
   useEffect(() => {
     if (!recoveryUrl || !recoveryUrl.includes('reset-password')) return
+    // The same link is handed back every time this screen opens: use it once (bug hunt 2026-12-01).
+    if (handledLinks.has(recoveryUrl)) return
+    handledLinks.add(recoveryUrl)
     const params = readAuthParams(recoveryUrl)
     // PKCE (security audit 2026-12-02): the link holds a one-time code; only this phone,
     // which asked for the email, can turn it into a session.

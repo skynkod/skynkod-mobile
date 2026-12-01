@@ -10,6 +10,7 @@ import { useAuth } from '../utils/AuthContext'
 import { canStepUp, freeToFinish, SKIPPED_HOLD, goalsOf } from '../utils/rekod-schedule'
 import { useT } from '../utils/LanguageContext'
 import { useSkinProfile } from '../utils/useSkinProfile'
+import KodaFindSheet from '../components/KodaFindSheet'
 import { getEntriesBetween } from '../utils/journal-day'
 import { getCheckInStatus } from '../utils/skin-tracking'
 import { getUserRoutines } from '../utils/routines-service'
@@ -226,7 +227,8 @@ export default function RekodScreen({ navigation }) {
         ])
         return
       }
-      Alert.alert(t('100% safe alternative found'), `${alt.product.brand} ${alt.product.name}`, [
+      // A fallback that only contains the active with others says so (Lita, 2026-12-01).
+      Alert.alert(t('100% safe alternative found'), `${alt.product.brand} ${alt.product.name}${alt.note ? `\n\n${t(alt.label, alt.params)}. ${t(alt.note)}` : ''}`, [
         { text: t('Cancel'), style: 'cancel' },
         { text: t('Use it'), onPress: async () => { await applyStep(period, index, await stepWithProduct(user.id, step, alt.product)); track('rekod_alternative', { found: true }) } },
       ])
@@ -1474,6 +1476,7 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
   React.useEffect(() => { setChangeOpen(false) }, [s?.product_id, s?.key, s?.night])
   // Other 100% safe products for this step, to choose from.
   const [options, setOptions] = useState(null)
+  const [findOpen, setFindOpen] = useState(false)
   React.useEffect(() => {
     setOptions(null)
     if (!s?.product_id || !userId || !onPick) return
@@ -1571,14 +1574,26 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
           {s.product_id ? <RButton title="See the product" onPress={() => { onClose(); navigation.navigate('Product', { id: s.product_id }) }} /> : null}
           {s.doctor ? null : changeOpen ? (
             <>
-          {options?.length ? (
+          {/* Her own product: options with the same active, or why there are none (Lita, 2026-12-01) */}
+          {options?.[0]?.none ? (
+            <View style={[styles.tileRow, { ...glassCard(C), gap: 4 }]}>
+              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), letterSpacing: 0.6 }]}>{t('OTHER OPTIONS WITH THE SAME ACTIVE')}</Text>
+              <Text style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 18 }]}>{options[0].kind === 'sunscreen' ? t('No other sunscreen with the same protection and the same kind of filters in our catalogue yet. We add more every week.') : t('No other product with {active} at this dose in our catalogue yet. We add more every week.', { active: t(options[0].active) })}</Text>
+              {/* Koda searches the web for one (Lita, 2026-12-01) */}
+              <Pressable onPress={() => setFindOpen(true)} hitSlop={8} accessibilityRole="button" style={{ marginTop: 4 }}>
+                <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('Ask Koda to search the web')} ›</Text>
+              </Pressable>
+              <KodaFindSheet visible={findOpen} productId={s.product_id} onClose={() => setFindOpen(false)} />
+            </View>
+          ) : options?.length ? (
             <View style={{ gap: SPACING.sm }}>
-              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), letterSpacing: 0.6 }]}>{t('OTHER OPTIONS, ALSO 100% SAFE FOR YOU')}</Text>
+              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), letterSpacing: 0.6 }]}>{options[0].kind ? t('OTHER OPTIONS WITH THE SAME ACTIVE') : t('OTHER OPTIONS, ALSO 100% SAFE FOR YOU')}</Text>
               {options.map(o => (
                 <Pressable key={o.product.id} onPress={() => onPick(o.product)} style={({ pressed }) => [styles.tileRow, { ...glassCard(C), opacity: pressed ? 0.85 : 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t(o.label)}</Text>
+                    <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t(o.label, o.params ? { active: t(o.params.active || '') } : undefined)}</Text>
                     <Text style={[GTYPE.bodyStrong, { color: C.text }]} numberOfLines={2}>{o.product.brand} {o.product.name}</Text>
+                    {o.note ? <Text style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 17, marginTop: 2 }]}>{t(o.note)}</Text> : null}
                   </View>
                   <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('Use this')}</Text>
                 </Pressable>

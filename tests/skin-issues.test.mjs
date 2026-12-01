@@ -30,7 +30,11 @@ assert.ok(eye.care.some(c => /sensitive/.test(c.text)), 'sensitive skin still co
 // Clash: the product that works on her main concern keeps its days.
 const retinol = { id: 1, name: 'Retinol serum', category: 'serum', ingredients_text: 'x', ingredients: ['Aqua', 'Retinol'] }
 const acid = { id: 2, name: 'Glycolic toner', category: 'toner', ingredients_text: 'x', ingredients: ['Aqua', 'Glycolic Acid'] }
-const args = { period: 'evening', steps: [{ product_id: 1 }, { product_id: 2 }], productsById: { 1: retinol, 2: acid } }
+const args = { period: 'evening', steps: [{ product_id: 1, days: [1, 2, 3, 5] }, { product_id: 2, days: [2, 6] }], productsById: { 1: retinol, 2: acid } }
 assert.equal(checkRoutine(args).find(i => i.key.startsWith('retinol-acid')).fix.stepIndex, 1, 'usually the acid moves')
 assert.equal(checkRoutine({ ...args, priority: 'Dullness' }).find(i => i.key.startsWith('retinol-acid')).fix.stepIndex, 0, 'main concern dullness: the acid keeps its days, the retinol moves')
+// Both every night (bug hunt 2026-12-01): a fix never says "every day", it gives the retinol its usual nights.
+const everyNight = checkRoutine({ period: 'evening', steps: [{ product_id: 1 }, { product_id: 2 }], productsById: { 1: retinol, 2: acid } })
+for (const i of everyNight) assert.ok(!i.fix || (i.fix.days.length && i.fix.days.length < 7), `${i.key}: a real fix`)
+assert.deepEqual(everyNight.find(i => i.key.startsWith('retinol-acid')).fix, { stepIndex: 0, days: [1, 3, 5] })
 console.log('skin issues: all checks passed')

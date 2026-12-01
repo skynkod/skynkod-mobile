@@ -14,6 +14,9 @@ export function useFetchWithCache(cacheKey, fetchFn, userId) {
   const fetchFnRef = useRef(fetchFn)
   fetchFnRef.current = fetchFn
 
+  // Each account keeps its own copy: another account on the phone never sees it offline (bug hunt 2026-12-01).
+  const storageKey = userId ? `${cacheKey}_${userId}` : cacheKey
+
   const fetch = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -22,12 +25,12 @@ export function useFetchWithCache(cacheKey, fetchFn, userId) {
     try {
       const freshData = await withRetry(() => fetchFnRef.current(), 3)
       setData(freshData)
-      await setCachedData(cacheKey, freshData)
+      await setCachedData(storageKey, freshData)
     } catch (err) {
       console.error(`Fetch error for ${cacheKey}:`, err)
       await logError(`useFetchWithCache_${cacheKey}`, err, { userId })
 
-      const cached = await getCachedData(cacheKey)
+      const cached = await getCachedData(storageKey)
       if (cached) {
         setData(cached.data)
         setIsOffline(true)
@@ -38,7 +41,7 @@ export function useFetchWithCache(cacheKey, fetchFn, userId) {
     } finally {
       setLoading(false)
     }
-  }, [cacheKey, userId])
+  }, [cacheKey, storageKey, userId])
 
   return { data, loading, error, isOffline, fetch, retry: fetch }
 }

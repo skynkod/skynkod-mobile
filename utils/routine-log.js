@@ -10,10 +10,21 @@ export const localDay = (date = new Date()) => {
   return d.toISOString().slice(0, 10)
 }
 
+// One write at a time per step: a fast tick/untick could leave a stale row (bug hunt 2026-12-01).
+const stepQueue = new Map()
+
 // Ticks (done = true) or unticks one step of today's routine.
-export const logStep = async ({ userId, routineId, type, stepIndex, done }) => {
+export const logStep = (args) => {
+  const day = skinDayKey()
+  const key = `${args.userId}|${args.type}|${day}|${args.stepIndex}`
+  const run = (stepQueue.get(key) || Promise.resolve()).then(() => writeStep({ ...args, day }))
+  stepQueue.set(key, run)
+  run.then(() => { if (stepQueue.get(key) === run) stepQueue.delete(key) })
+  return run
+}
+
+const writeStep = async ({ userId, routineId, type, stepIndex, done, day }) => {
   try {
-    const day = skinDayKey()
     const { error: delError } = await supabase
       .from('routine_completions')
       .delete()
@@ -34,7 +45,7 @@ export const logStep = async ({ userId, routineId, type, stepIndex, done }) => {
     })
     if (error) throw error
     // An evening step ticked: no 21:00 nudge tonight.
-    if (type === 'evening') import('./notifications').then(m => m.cancelEveningNudge(userId)).catch(() => {})
+    if (type === 'evening') import('./notifications').then(m => m.cancelEveningNudge(userId, skinDay())).catch(() => {}) // after midnight: last evening's nudge, not tonight's (bug hunt 2026-12-01)
     return { success: true }
   } catch (error) {
     return { success: false, error: error.message }

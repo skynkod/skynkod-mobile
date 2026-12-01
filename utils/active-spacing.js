@@ -16,6 +16,8 @@ const SPACE_FOR = 14 * DAY
 const ASK_AGAIN = 7 * DAY
 const key = userId => `skynkod_active_spacing_${userId}`
 const SPACED = { retinoid: [1, 4], acid: [6] }
+// Saturday, then Wednesday, then Sunday: none the night after the Monday and Thursday retinoid.
+const ACID_NIGHTS = [6, 3, 0]
 
 const load = async userId => JSON.parse((await AsyncStorage.getItem(key(userId)).catch(() => null)) || 'null') || {}
 const store = (userId, state) => AsyncStorage.setItem(key(userId), JSON.stringify(state)).catch(() => {})
@@ -55,9 +57,12 @@ export const spaceActives = async (userId) => {
   // Nothing strong in the evening: nothing to space.
   if (!evening.steps.some(s => faceActive(byId[s.product_id]))) return false
   const original = evening.steps.map(s => s.days || null)
+  // Each acid gets its own night, never two on the same Saturday (bug hunt 2026-12-01).
+  let acids = 0
   const steps = evening.steps.map(s => {
     const kind = faceActive(byId[s.product_id])
     if (!kind) return s
+    if (kind === 'acid') return { ...s, days: [ACID_NIGHTS[acids++ % ACID_NIGHTS.length]] }
     const days = SPACED[kind].filter(d => daysOf(s).includes(d))
     return { ...s, days: days.length ? days : SPACED[kind] }
   })

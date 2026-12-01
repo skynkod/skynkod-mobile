@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { View, Text, Switch, Pressable, StyleSheet, Alert } from 'react-native'
 import * as WebBrowser from 'expo-web-browser'
 import { Ionicons } from '@expo/vector-icons'
-import { Screen, Card, LoadingView, useColors } from '../components/ui'
+import { Screen, Card, LoadingView, EmptyState, useColors } from '../components/ui'
+import { useFocusEffect } from '@react-navigation/native'
 import { useAuth } from '../utils/AuthContext'
 import { useT, useLanguage } from '../utils/LanguageContext'
 import { getUserProfile, updateUserProfile } from '../utils/supabase'
@@ -13,10 +14,13 @@ import { exportMyData, isDiscreet, setDiscreet, isLockOn, canLock, setLock } fro
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { supabase } from '../utils/supabase'
 import { refreshIfRekod } from '../utils/rekod'
+import { listMemories, deleteMemory, deleteAllMemories } from '../utils/koda-tools'
 import { GTYPE } from '../components/glossy'
 import FeatureIcon from '../components/FeatureIcon'
 
 const OFFERS_ENABLED = false
+// Health answers kept in skin_profile (the sensitive questions of the sign-up).
+const HEALTH_KEYS = ['conditions', 'meds', 'avoid', 'pregnancy', 'rxPlan', 'medsOther', 'retinolOk', 'menopause', 'acneTypes', 'suspected']
 
 const PRIVACY_URL = 'https://skynkod.com/privacy'
 const TERMS_URL = 'https://skynkod.com/terms'
@@ -33,14 +37,34 @@ export default function PrivacyScreen({ navigation }) {
   const [lockable, setLockable] = useState(false)
   const [exporting, setExporting] = useState(false)
 
+  // Reloaded each time the page shows, so a withdrawal never writes back an old copy;
+  // offline, a way to try again instead of an endless spinner (bug hunt 2026-12-01).
+  const [failed, setFailed] = useState(false)
+  const loadProfile = useCallback(() => {
+    if (!user?.id) return
+    setFailed(false)
+    getUserProfile(user.id).then(r => (r ? setProfile(r) : setFailed(true))).catch(error => { setFailed(true); logError('Privacy_load', error) })
+  }, [user?.id])
+  useFocusEffect(loadProfile)
   useEffect(() => {
     if (!user?.id) return
-    getUserProfile(user.id).then(setProfile)
     isDiscreet(user.id).then(setDiscreetOn)
     isLockOn().then(setLockOn)
     canLock().then(setLockable).catch(() => setLockable(false))
   }, [user?.id])
 
+  // Koda's memories, read each time the page shows.
+  const [memories, setMemories] = useState(null)
+  useFocusEffect(useCallback(() => { if (user?.id) listMemories(user.id).then(setMemories).catch(() => setMemories([])) }, [user?.id]))
+  const forget = async (m) => {
+    try { await deleteMemory(m.id); setMemories(list => (list || []).filter(x => x.id !== m.id)) } catch { Alert.alert(t('Error'), t('Check your connection and try again.')) }
+  }
+  const forgetAll = () => Alert.alert(t('Delete everything Koda remembers?'), t('Koda will start again from what your profile says.'), [
+    { text: t('Cancel'), style: 'cancel' },
+    { text: t('Delete'), style: 'destructive', onPress: async () => { try { await deleteAllMemories(user.id); setMemories([]) } catch { Alert.alert(t('Error'), t('Check your connection and try again.')) } } },
+  ])
+
+  if (!profile && failed) return <Screen back><EmptyState icon="cloud-offline-outline" title={t('Couldn’t load your profile')} description={t('Check your connection and try again.')} action={t('Try again')} onAction={loadProfile} actionVariant="primary" /></Screen>
   if (!profile) return <LoadingView />
 
   // A copy of all her data, right away, as a file she can keep or send.
@@ -116,7 +140,16 @@ export default function PrivacyScreen({ navigation }) {
           style: 'destructive',
           // Rekod is rebuilt without the deleted answers.
           // Menopause sits in skin_profile and is health data too (Lita, 2026-11-09).
-          onPress: async () => { await save({ consent_health_at: null, acne_types: [], skin_conditions: [], avoid_ingredients: [], pregnancy: null, skin_profile: { ...(profile.skin_profile || {}), menopause: null } }); refreshIfRekod(user.id).catch(() => {}) },
+          // Every health answer goes, in the columns and in skin_profile, read fresh so her newer answers stay (bug hunt 2026-12-01).
+          onPress: async () => {
+            const fresh = (await getUserProfile(user.id).catch(() => null)) || profile
+            const sp = { ...(fresh.skin_profile || {}) }
+            for (const k of HEALTH_KEYS) delete sp[k]
+            await save({ consent_health_at: null, acne_types: [], skin_conditions: [], avoid_ingredients: [], pregnancy: null, skin_profile: { ...sp, menopause: null, suspected: [] } })
+            refreshIfRekod(user.id).catch(() => {})
+            // Koda's health memories go with the consent.
+            deleteAllMemories(user.id, 'health').then(() => listMemories(user.id).then(setMemories)).catch(() => {})
+          },
         },
       ]
     )
@@ -207,6 +240,29 @@ export default function PrivacyScreen({ navigation }) {
             last
           />
         ) : null}
+      </Card>
+
+      {/* What Koda remembers (Lita, 2026-12-01): every memory visible, each one deletable */}
+      <Card style={{ marginTop: SPACING.xl }}>
+        <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('What Koda remembers')}</Text>
+        <Text style={[GTYPE.caption, { color: colors.muted, marginTop: 4, lineHeight: 18 }]}>{t('Things you told Koda that matter for your skin, so you don’t have to repeat them. Delete any of them anytime.')}</Text>
+        {memories === null ? null : memories.length ? (
+          <>
+            {memories.map(m => (
+              <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.md }}>
+                <Text style={[GTYPE.caption, { color: colors.text, flex: 1, lineHeight: 18 }]}>{m.fact}</Text>
+                <Pressable onPress={() => forget(m)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Delete')}>
+                  <Ionicons name="trash-outline" size={18} color={colors.muted} />
+                </Pressable>
+              </View>
+            ))}
+            <Pressable onPress={forgetAll} hitSlop={8} style={{ marginTop: SPACING.lg }} accessibilityRole="button">
+              <Text style={[GTYPE.caption, { color: colors.danger, fontWeight: '700' }]}>{t('Delete everything Koda remembers')}</Text>
+            </Pressable>
+          </>
+        ) : (
+          <Text style={[GTYPE.caption, { color: colors.muted, marginTop: SPACING.md }]}>{t('Nothing yet.')}</Text>
+        )}
       </Card>
 
       <Text style={[GTYPE.caption, { color: colors.muted, marginTop: SPACING.lg, lineHeight: 18 }]}>

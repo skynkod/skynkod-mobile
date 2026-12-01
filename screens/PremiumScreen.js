@@ -5,8 +5,8 @@ import { Ionicons } from '@expo/vector-icons'
 import { logError } from '../utils/errorLogger'
 import { useAuth } from '../utils/AuthContext'
 import { useT } from '../utils/LanguageContext'
-import { isPremiumUser, PREMIUM_PLANS, PREMIUM_BENEFITS, startPurchase, restorePurchases, getMonthValue, planPrice, getStorePlans } from '../utils/premium'
-import { Screen, Card, IconCircle, useColors } from '../components/ui'
+import { isPremiumUser, openPeriod, PREMIUM_PLANS, PREMIUM_BENEFITS, startPurchase, restorePurchases, getMonthValue, planPrice, getStorePlans } from '../utils/premium'
+import { Screen, Card, IconCircle, Button, useColors } from '../components/ui'
 import { SPACING, RADIUS } from '../utils/theme'
 import FeatureIcon from '../components/FeatureIcon'
 import { useGlossy, GlossyBackdrop, Glass, GlossyButton, GlassIcon, GTYPE, GFW } from '../components/glossy'
@@ -68,7 +68,7 @@ export default function PremiumScreen({ navigation, route }) {
         <View style={styles.hero}>
           <IconCircle name="diamond" size={80} />
           <Text style={[GTYPE.title, { color: colors.text, textAlign: 'center', marginTop: SPACING.lg }]}>{t('You’re Premium')}</Text>
-          <Text style={[GTYPE.body, { color: colors.textSecondary, textAlign: 'center', marginTop: SPACING.sm }]}>{t('Your skin code is fully unlocked. Enjoy every feature.')}</Text>
+          <Text style={[GTYPE.body, { color: colors.textSecondary, textAlign: 'center', marginTop: SPACING.sm }]}>{openPeriod() ? t('Everything is free for you until 17 February 2027: enjoy every feature.') : t('Your skin code is fully unlocked. Enjoy every feature.')}</Text>
         </View>
         {month ? (
           <Card>
@@ -85,6 +85,8 @@ export default function PremiumScreen({ navigation, route }) {
             ))}
           </Card>
         ) : null}
+        {/* A clear way out, not only the back arrow (Lita, 2026-12-01) */}
+        <Button title={t('OK')} onPress={() => navigation.goBack()} style={{ marginTop: SPACING.xl }} />
       </Screen>
     )
   }
