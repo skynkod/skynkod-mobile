@@ -177,10 +177,12 @@ export default function RekodScreen({ navigation }) {
   const [scans, setScans] = useState([]) // Dekod scans, newest first
   const [reactDays, setReactDays] = useState(0) // days with a reaction in her journal this week
   const [fullOpen, setFullOpen] = useState(false) // the whole programme, week by week
+  const [progressOpen, setProgressOpen] = useState(false) // progress since Day 0, folded (Lita, 2026-12-02)
   const [sos, setSos] = useState(null) // a 7-day plan (Emergency mode) running alongside
   const [olderDay0, setOlderDay0] = useState(null) // an older Dekod scan she chose as Day 0
   // End of the programme: her answer to "Do you see a difference?", and how regular she was.
   const [endAnswer, setEndAnswer] = useState(null)
+  const [moreChoices, setMoreChoices] = useState(false) // the end: the other choices, folded
   const [endResults, setEndResults] = useState({}) // the end quiz: goal → better | little | same | worse
   const [regularity, setRegularity] = useState(null)
   React.useEffect(() => {
@@ -631,7 +633,11 @@ export default function RekodScreen({ navigation }) {
       plan.previous ? { id: 'previous', icon: 'arrow-undo-outline', title: 'Back to my routine before Rekod', text: 'Put back exactly as it was.', onPress: backToBefore } : null,
       { id: 'newgoal', icon: 'flag-outline', title: 'A new goal', text: 'A new programme, built on what your skin already handles.', onPress: newGoal },
     ].filter(Boolean)
-    const ordered = advice ? [...CHOICES.filter(c => c.id === advice.choice), ...CHOICES.filter(c => c.id !== advice.choice)] : CHOICES
+    // Our advice, then 2 choices; the others one tap away (Lita, 2026-12-02: lighter screens).
+    const NEXT = ['gentle', 'extend', 'newgoal', 'asis', 'simple', 'previous']
+    const byNext = [...CHOICES].sort((a, b) => NEXT.indexOf(a.id) - NEXT.indexOf(b.id))
+    const ordered = advice ? [...byNext.filter(c => c.id === advice.choice), ...byNext.filter(c => c.id !== advice.choice)] : byNext
+    const shown = moreChoices ? ordered : ordered.slice(0, 3)
     return (
       <Shell navigation={navigation} onBack={endAnswer ? () => setEndAnswer(null) : undefined}>
         <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.md }]}>{goalsTitleT(t, plan)} · {t('{n} weeks', { n: weeksDone })}</Text>
@@ -699,7 +705,7 @@ export default function RekodScreen({ navigation }) {
               ) : null}
             </View>
             <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
-              {ordered.map((c, i) => {
+              {shown.map((c, i) => {
                 const best = i === 0
                 return (
                   <Pressable key={c.id} disabled={busy} onPress={() => { tap(); c.onPress() }} style={({ pressed }) => [styles.option, {
@@ -716,6 +722,11 @@ export default function RekodScreen({ navigation }) {
                 )
               })}
             </View>
+            {!moreChoices && ordered.length > 3 ? (
+              <Pressable onPress={() => { tap(); setMoreChoices(true) }} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: SPACING.md }}>
+                <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('See the other choices')} ›</Text>
+              </Pressable>
+            ) : null}
             <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.lg, lineHeight: 18 }]}>{t('Whatever you choose, a short Rekod review comes back every 4 weeks, and you can change your mind anytime.')}</Text>
           </>
         )}
@@ -768,37 +779,19 @@ export default function RekodScreen({ navigation }) {
             )
           })}
         </View>
-        {/* Her skin today (check-in): a strong night waits while it is irritated */}
-        {isReactiveState(skinState?.states) && (tonight === 'retinoid' || tonight === 'exfoliation') ? (
+        {/* One message at a time, the most important first (Lita, 2026-12-02: lighter screens):
+            tonight's skin, the SOS plan, a pause, the weekly review, the safety question, the next retinoid step. */}
+        {(() => {
+          const messages = [
+            () => (isReactiveState(skinState?.states) && (tonight === 'retinoid' || tonight === 'exfoliation') ? (
           <View style={[styles.card, { backgroundColor: C.primarySoft, borderColor: C.border, flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start' }]}>
             <Ionicons name="time-outline" size={18} color={C.primary} style={{ marginTop: 1 }} />
             <Text style={[GTYPE.caption, { color: C.text, flex: 1, lineHeight: 18 }]}>
               {t('Not right for you tonight: your skin is {state}. Skip the {night} and make it a repair night. Your plan stays the same.', { state: t(stateLabel(skinState.states.find(x => REACTIVE_STATES.includes(x)))).toLowerCase(), night: t(nightInfo(plan, tonight).short).toLowerCase() })}
             </Text>
           </View>
-        ) : null}
-
-        {/* Pregnancy or a skin treatment we can't know about: retinol and acids aren't right then (safety tests 2026-11-30) */}
-        {profile && (() => {
-          const c = nightCounts(plan)
-          const strong = (treatmentOf(plan) === 'retinol' && c.ret > 0) || c.ex > 0
-          const man = profile.sex === 'man'
-          const unknown = !profile.healthKnown || (!man && (!profile.pregnancy || profile.pregnancy === 'unsaid'))
-          if (!strong || !unknown) return null
-          return (
-            <Pressable onPress={() => navigation.navigate('ProfileChapter', { chapters: ['safety'] })} accessibilityRole="button" style={[styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }]}>
-              <Ionicons name="shield-checkmark-outline" size={18} color={C.primary} />
-              <Text style={[GTYPE.caption, { color: C.text, flex: 1, lineHeight: 18 }]}>
-                {t(man
-                  ? 'Taking a skin treatment (like isotretinoin)? Tell us in your profile: your retinol and acid nights would change, as these actives don’t go with it.'
-                  : 'Pregnant, breastfeeding or taking a skin treatment (like isotretinoin)? Tell us in your profile: your retinol and acid nights would change, as these actives aren’t right then.')}
-              </Text>
-              <Ionicons name="chevron-forward" size={18} color={C.muted} />
-            </Pressable>
-          )
-        })()}
-
-        {pausedNights.size ? (
+        ) : null),
+            () => (pausedNights.size ? (
           <Pressable onPress={() => navigation.navigate('Emergency')} style={[styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center' }]}>
             <FeatureIcon name="medkit-outline" size={22} color={C.primary} />
             <View style={{ flex: 1 }}>
@@ -814,70 +807,8 @@ export default function RekodScreen({ navigation }) {
             </View>
             <Ionicons name="chevron-forward" size={18} color={C.muted} />
           </Pressable>
-        ) : null}
-
-        <Pressable onPress={() => { tap(); setFullOpen(true) }} hitSlop={8} style={{ alignSelf: 'center', marginTop: SPACING.md, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Ionicons name="calendar-outline" size={15} color={C.primary} />
-          <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('See my {n}-week plan', { n: goal.weeks })}</Text>
-        </Pressable>
-        <FullPlan visible={fullOpen} onClose={() => setFullOpen(false)} plan={plan} routine={routine} />
-
-        {/* Retinol nights: the pace we advise, more only if she decides (rulebook S3) */}
-        {premium !== false && (retinolChoice(plan) || plan.extraRet || plan.extraRetDropped) ? (() => {
-          const nights = nightCounts(plan).ret
-          const advised = nightCounts({ ...plan, extraRet: 0 }).ret
-          return (
-            <View style={[styles.card, { ...glassCard(C) }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-                <FeatureIcon name="moon-outline" size={18} color={C.primary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Retinol nights')}</Text>
-                  <Text style={[GTYPE.caption, { color: C.muted }]}>{t('{n} a week', { n: nights })}{nights === advised ? ` · ${t('the pace we advise')}` : ` · ${t('we advise {n}', { n: advised })}`}</Text>
-                </View>
-                {retinolChoice(plan) ? (
-                  <>
-                    <Pressable onPress={() => setRetinolNights(Math.max(0, (plan.extraRet || 0) - 1))} disabled={!plan.extraRet} hitSlop={8} accessibilityLabel={t('One retinol night less')}
-                      style={[styles.stepBtn, { borderColor: C.border, opacity: plan.extraRet ? 1 : 0.35 }]}>
-                      <Ionicons name="remove" size={16} color={C.primary} />
-                    </Pressable>
-                    <Pressable onPress={moreRetinol} disabled={nights >= 7} hitSlop={8} accessibilityLabel={t('One retinol night more')}
-                      style={[styles.stepBtn, { borderColor: C.border, opacity: nights >= 7 ? 0.35 : 1 }]}>
-                      <Ionicons name="add" size={16} color={C.primary} />
-                    </Pressable>
-                  </>
-                ) : null}
-              </View>
-              {plan.extraRetDropped ? (
-                <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 18 }]}>{t('Your skin reacted: we went back to the pace we advise. You can add nights again once it’s calm.')}</Text>
-              ) : null}
-            </View>
-          )
-        })() : null}
-
-        {/* The next step on the retinoid ladder: 8 good weeks at her top pace (Lita, 2026-11-10) */}
-        {premium !== false && !plan.pausedAt && stepUpReady(plan) ? (() => {
-          const next = retinoidRung(plan) + 1
-          const derm = next === RETINOID_RUNGS.length - 1
-          return (
-            <View style={[styles.card, { ...glassCard(C) }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-                <FeatureIcon name="trending-up-outline" size={18} color={C.primary} />
-                <Text style={[GTYPE.bodyStrong, { color: C.text, flex: 1 }]}>{t('Your skin is ready for the next step')}</Text>
-              </View>
-              <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 18 }]}>
-                {derm
-                  ? t('8 good weeks with a stronger retinal. To go further, the next step is tretinoin, on prescription only: ask your dermatologist.')
-                  : t('8 good weeks at your full pace. Next: {next}, a little stronger. Finish your bottle first, then tap I’m ready: you’ll start again at 2 nights a week.', { next: t(RETINOID_RUNGS[next]) })}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>
-                <RButton small title={derm ? 'Got it' : 'I’m ready'} onPress={() => answerStepUp(true)} style={{ flex: 1 }} />
-                {derm ? null : <RButton small outline title="Not now" onPress={() => answerStepUp(false)} style={{ flex: 1 }} />}
-              </View>
-            </View>
-          )
-        })() : null}
-
-        {plan.pausedAt ? (
+        ) : null),
+            () => (plan.pausedAt ? (
           // Paused (Lita, 2026-12-02): the programme waits, the routine keeps the essentials.
           <View style={[styles.card, { ...glassCard(C) }]}>
             <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Your Rekod is paused')}</Text>
@@ -900,7 +831,50 @@ export default function RekodScreen({ navigation }) {
             <Text style={[GTYPE.bodyStrong, { color: C.onPrimary, flex: 1 }]}>{plan.maintenance ? t('Your 4-week Rekod review is ready') : t('Your weekly Rekod review is ready')}</Text>
             <Ionicons name="chevron-forward" size={18} color={C.onPrimary} />
           </Pressable>
-        ) : null}
+        ) : null),
+            () => (profile && (() => {
+          const c = nightCounts(plan)
+          const strong = (treatmentOf(plan) === 'retinol' && c.ret > 0) || c.ex > 0
+          const man = profile.sex === 'man'
+          const unknown = !profile.healthKnown || (!man && (!profile.pregnancy || profile.pregnancy === 'unsaid'))
+          if (!strong || !unknown) return null
+          return (
+            <Pressable onPress={() => navigation.navigate('ProfileChapter', { chapters: ['safety'] })} accessibilityRole="button" style={[styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }]}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={C.primary} />
+              <Text style={[GTYPE.caption, { color: C.text, flex: 1, lineHeight: 18 }]}>
+                {t(man
+                  ? 'Taking a skin treatment (like isotretinoin)? Tell us in your profile: your retinol and acid nights would change, as these actives don’t go with it.'
+                  : 'Pregnant, breastfeeding or taking a skin treatment (like isotretinoin)? Tell us in your profile: your retinol and acid nights would change, as these actives aren’t right then.')}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={C.muted} />
+            </Pressable>
+          )
+        })()),
+            () => (premium !== false && !plan.pausedAt && stepUpReady(plan) ? (() => {
+          const next = retinoidRung(plan) + 1
+          const derm = next === RETINOID_RUNGS.length - 1
+          return (
+            <View style={[styles.card, { ...glassCard(C) }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
+                <FeatureIcon name="trending-up-outline" size={18} color={C.primary} />
+                <Text style={[GTYPE.bodyStrong, { color: C.text, flex: 1 }]}>{t('Your skin is ready for the next step')}</Text>
+              </View>
+              <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 18 }]}>
+                {derm
+                  ? t('8 good weeks with a stronger retinal. To go further, the next step is tretinoin, on prescription only: ask your dermatologist.')
+                  : t('8 good weeks at your full pace. Next: {next}, a little stronger. Finish your bottle first, then tap I’m ready: you’ll start again at 2 nights a week.', { next: t(RETINOID_RUNGS[next]) })}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>
+                <RButton small title={derm ? 'Got it' : 'I’m ready'} onPress={() => answerStepUp(true)} style={{ flex: 1 }} />
+                {derm ? null : <RButton small outline title="Not now" onPress={() => answerStepUp(false)} style={{ flex: 1 }} />}
+              </View>
+            </View>
+          )
+        })() : null),
+          ]
+          for (const m of messages) { const el = m(); if (el) return el }
+          return null
+        })()}
 
         {/* Her routine first: what to do today (Lita, 2026-11-12), her progress below it */}
         <RoutineTabs routine={routine} paused={pausedNights} onOpen={(period, idx) => setSheet({ period, idx })} />
@@ -912,22 +886,36 @@ export default function RekodScreen({ navigation }) {
           const finished = weekOf(plan) > goal.weeks
           if (base && latest && latest.id !== base.id) {
             const rows = compareScans(startPoints(scans, plan.startedAt, base.points), averagePoints(scans, 3))
+            // Folded into one line; a tap shows the details and this week's Dekod (Lita, 2026-12-02).
+            const better = rows.filter(r => r.trend === 'better').length
+            const worse = rows.filter(r => r.trend === 'worse').length
+            const same = rows.length - better - worse
+            const summary = [better && t('{n} better', { n: better }), same && t('{n} the same', { n: same }), worse && t('{n} to watch', { n: worse })].filter(Boolean).join(', ')
+            const scanDue = (Date.now() - new Date(latest.created_at)) / 86400000 >= 7
             return (
-              <Pressable onPress={() => navigation.navigate('Dekod')} style={[styles.card, { ...glassCard(C) }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={[styles.card, { ...glassCard(C) }]}>
+                <Pressable onPress={() => { tap(); setProgressOpen(o => !o) }} accessibilityRole="button" accessibilityState={{ expanded: progressOpen }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <FeatureIcon glossy name="scan-circle-outline" size={20} color={C.primary} />
-                  <Text style={[GTYPE.overline, { color: C.primary, flex: 1 }]}>{finished ? t('Before / after') : t('Your progress since Day 0')}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={C.muted} />
-                </View>
-                {rows.map(r => (
+                  <View style={{ flex: 1 }}>
+                    <Text style={[GTYPE.overline, { color: C.primary }]}>{finished ? t('Before / after') : t('Your progress since Day 0')}</Text>
+                    {progressOpen ? null : <Text style={[GTYPE.caption, { color: C.text, marginTop: 2 }]}>{summary}{scanDue ? ` · ${t('Dekod due')}` : ''}</Text>}
+                  </View>
+                  <Ionicons name={progressOpen ? 'chevron-up' : 'chevron-down'} size={16} color={C.muted} />
+                </Pressable>
+                {progressOpen ? rows.map(r => (
                   <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <Text style={[GTYPE.body, { color: C.text, flex: 1 }]}>{t(r.label)}</Text>
                     <Text style={{ color: r.trend === 'better' ? C.success : r.trend === 'worse' ? C.warning : C.muted, fontSize: 13, ...GFW('700') }}>
                       {r.from ? t(LEVEL_LABEL[r.from]) : t('Not read')} → {r.to ? t(LEVEL_LABEL[r.to]) : t('Not read')}
                     </Text>
                   </View>
-                ))}
-              </Pressable>
+                )) : null}
+                {progressOpen ? (
+                  <Pressable onPress={() => { tap(); navigation.navigate('Dekod') }} hitSlop={8} style={{ marginTop: SPACING.sm }}>
+                    <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{scanDue ? t('Time for this week’s Dekod') : t('See my Dekod')} ›</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             )
           }
           const lastScanDays = latest ? (Date.now() - new Date(latest.created_at)) / 86400000 : Infinity
@@ -944,7 +932,10 @@ export default function RekodScreen({ navigation }) {
           )
         })()}
 
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACING.xl, marginTop: SPACING.xl }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: SPACING.xl, marginTop: SPACING.xl }}>
+          <Pressable onPress={() => { tap(); setFullOpen(true) }} hitSlop={10} accessibilityRole="button">
+            <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('My programme')}</Text>
+          </Pressable>
           {plan.pausedAt ? null : (
             <Pressable onPress={pause} hitSlop={10} accessibilityRole="button">
               <Text style={[GTYPE.caption, { color: C.muted, ...GFW('600') }]}>{t('Pause my Rekod')}</Text>
@@ -954,9 +945,15 @@ export default function RekodScreen({ navigation }) {
             <Text style={[GTYPE.caption, { color: C.muted, ...GFW('600') }]}>{t('Leave my Rekod')}</Text>
           </Pressable>
         </View>
+        <FullPlan visible={fullOpen} onClose={() => setFullOpen(false)} plan={plan} routine={routine} />
 
         <StepSheet step={sheet && routine?.[sheet.period]?.[sheet.idx]} onClose={() => setSheet(null)} navigation={navigation}
           onFinished={() => { const s2 = sheet; setSheet(null); setTimeout(() => productFinished(s2.period, s2.idx), 400) }}
+          retinol={premium !== false && (retinolChoice(plan) || plan.extraRet || plan.extraRetDropped) ? {
+            nights: nightCounts(plan).ret, advised: nightCounts({ ...plan, extraRet: 0 }).ret, extra: plan.extraRet || 0,
+            canChange: retinolChoice(plan), dropped: plan.extraRetDropped,
+            less: () => setRetinolNights(Math.max(0, (plan.extraRet || 0) - 1)), more: moreRetinol,
+          } : null}
           onKeep={() => decide(sheet.period, sheet.idx, 'keep')} onRemove={() => decide(sheet.period, sheet.idx, 'remove')}
           onOwn={() => { const s2 = sheet; setSheet(null); setTimeout(() => setOwn({ period: s2.period, index: s2.idx }), 400) }}
           userId={user?.id} onPick={product => { const s2 = sheet; setSheet(null); chooseOption(s2.period, s2.idx, product) }} />
@@ -1427,8 +1424,11 @@ function BottomSheetModal({ visible, onClose, children }) {
 }
 
 // A step's details: why, key ingredients, safety, the product page.
-function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPick, onFinished, userId }) {
+function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPick, onFinished, retinol, userId }) {
   const t = useT()
+  // "Change product" is folded: one line until she opens it (Lita, 2026-12-02: lighter screens).
+  const [changeOpen, setChangeOpen] = useState(false)
+  React.useEffect(() => { setChangeOpen(false) }, [s?.product_id, s?.key, s?.night])
   // Other 100% safe products for this step, to choose from.
   const [options, setOptions] = useState(null)
   React.useEffect(() => {
@@ -1457,6 +1457,33 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
               <Ionicons name="book-outline" size={15} color={C.primary} />
               <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('How to start')}</Text>
             </Pressable>
+          ) : null}
+          {/* Her retinol nights, on the retinol step itself (Lita, 2026-12-02: lighter Rekod page) */}
+          {retinol && s.night === 'retinoid' ? (
+            <View style={[styles.tileRow, { ...glassCard(C) }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
+                <FeatureIcon name="moon-outline" size={18} color={C.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Retinol nights')}</Text>
+                  <Text style={[GTYPE.caption, { color: C.muted }]}>{t('{n} a week', { n: retinol.nights })}{retinol.nights === retinol.advised ? ` · ${t('the pace we advise')}` : ` · ${t('we advise {n}', { n: retinol.advised })}`}</Text>
+                </View>
+                {retinol.canChange ? (
+                  <>
+                    <Pressable onPress={retinol.less} disabled={!retinol.extra} hitSlop={8} accessibilityLabel={t('One retinol night less')}
+                      style={[styles.stepBtn, { borderColor: C.border, opacity: retinol.extra ? 1 : 0.35 }]}>
+                      <Ionicons name="remove" size={16} color={C.primary} />
+                    </Pressable>
+                    <Pressable onPress={retinol.more} disabled={retinol.nights >= 7} hitSlop={8} accessibilityLabel={t('One retinol night more')}
+                      style={[styles.stepBtn, { borderColor: C.border, opacity: retinol.nights >= 7 ? 0.35 : 1 }]}>
+                      <Ionicons name="add" size={16} color={C.primary} />
+                    </Pressable>
+                  </>
+                ) : null}
+              </View>
+              {retinol.dropped ? (
+                <Text style={[GTYPE.caption, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 18 }]}>{t('Your skin reacted: we went back to the pace we advise. You can add nights again once it’s calm.')}</Text>
+              ) : null}
+            </View>
           ) : null}
           {s.issues?.length ? (
             <View style={[styles.issueBox, { borderColor: s.issues[0].level === 'avoid' ? '#CF4F57' : '#C98422' }]}>
@@ -1497,6 +1524,8 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
             </View>
           ) : null}
           {s.product_id ? <RButton title="See the product" onPress={() => { onClose(); navigation.navigate('Product', { id: s.product_id }) }} /> : null}
+          {changeOpen ? (
+            <>
           {options?.length ? (
             <View style={{ gap: SPACING.sm }}>
               <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), letterSpacing: 0.6 }]}>{t('OTHER OPTIONS, ALSO 100% SAFE FOR YOU')}</Text>
@@ -1517,6 +1546,13 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
               <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('My product is finished')}</Text>
             </Pressable>
           ) : null}
+            </>
+          ) : (
+            <Pressable onPress={() => setChangeOpen(true)} accessibilityRole="button" accessibilityState={{ expanded: false }} style={({ pressed }) => [styles.tileRow, { ...glassCard(C), flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.85 : 1 }]}>
+              <Text style={[GTYPE.bodyStrong, { color: C.text, flex: 1 }]}>{t('Change product')}</Text>
+              <Ionicons name="chevron-forward" size={16} color={C.muted} />
+            </Pressable>
+          )}
         </ScrollView>
       ) : null}
     </BottomSheetModal>
