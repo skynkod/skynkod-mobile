@@ -1,0 +1,10 @@
+# Dependabot (security audit 2026-12-02): GitHub opens a pull request only when a
+# library we use has a known security flaw. No routine version bumps
+# (open-pull-requests-limit 0): Expo pins its own versions, upgrades are done by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
