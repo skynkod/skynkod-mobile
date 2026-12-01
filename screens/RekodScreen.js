@@ -25,6 +25,7 @@ import { isIntroHidden } from '../components/PremiumSpace'
 import { usePremium } from '../components/PremiumLock'
 import { isPremiumUser, openPeriod } from '../utils/premium'
 import { getActivePlan } from '../utils/emergency-state'
+import { skinDay } from '../utils/skin-day'
 import { isReactiveState, stateLabel, currentSkinState, REACTIVE as REACTIVE_STATES } from '../utils/skin-state'
 import { prioritiesOf } from '../utils/skin-quiz'
 import { syncSmartReminders } from '../utils/notifications'
@@ -36,7 +37,7 @@ import {
   findSafeAlternative, stepWithProduct, replaceRoutineStep, refreshRekodRoutine,
   decideStep, stepId, saveRekodPlan, projectRekod, programmeFinished, startMaintenance,
   conflictWith, planWeeks, planWhy, extendRekod, restorePreviousRoutine, regularityOf, endAdvice, optionsForStep,
-  nightCounts, retinolChoice, RETINOID_RUNGS, retinoidRung, stepUpReady, applyStepUp, stepUpLater,
+  nightCounts, retinolChoice, RETINOID_RUNGS, retinoidRung, stepUpReady, applyStepUp, stepUpLater, treatmentOf,
 } from '../utils/rekod'
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -592,8 +593,9 @@ export default function RekodScreen({ navigation }) {
     const week = Math.min(weekOf(plan), goal.weeks)
     // Without Premium the routine is frozen: the week shown is the routine's own (audit 2).
     const pattern = premium === false && routine?.evening ? patternFromRoutine(routine.evening) : weekPattern(plan)
-    const tonight = pattern[[1, 2, 3, 4, 5, 6, 0].indexOf(new Date().getDay())]
-    const todayIdx = [1, 2, 3, 4, 5, 6, 0].indexOf(new Date().getDay())
+    // The skin day: after midnight it is still last night, as the ticks are (bug hunt 2026-12-01).
+    const tonight = pattern[[1, 2, 3, 4, 5, 6, 0].indexOf(skinDay().getDay())]
+    const todayIdx = [1, 2, 3, 4, 5, 6, 0].indexOf(skinDay().getDay())
     const due = checkInDue(plan)
     // A 7-day plan may pause the strong nights: say so instead of promising them.
     const pausedNights = new Set([
@@ -639,6 +641,26 @@ export default function RekodScreen({ navigation }) {
             </Text>
           </View>
         ) : null}
+
+        {/* Pregnancy or a skin treatment we can't know about: retinol and acids aren't right then (safety tests 2026-11-30) */}
+        {profile && (() => {
+          const c = nightCounts(plan)
+          const strong = (treatmentOf(plan) === 'retinol' && c.ret > 0) || c.ex > 0
+          const man = profile.sex === 'man'
+          const unknown = !profile.healthKnown || (!man && (!profile.pregnancy || profile.pregnancy === 'unsaid'))
+          if (!strong || !unknown) return null
+          return (
+            <Pressable onPress={() => navigation.navigate('ProfileChapter', { chapters: ['safety'] })} accessibilityRole="button" style={[styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }]}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={C.primary} />
+              <Text style={[GTYPE.caption, { color: C.text, flex: 1, lineHeight: 18 }]}>
+                {t(man
+                  ? 'Taking a skin treatment (like isotretinoin)? Tell us in your profile: your retinol and acid nights would change, as these actives don’t go with it.'
+                  : 'Pregnant, breastfeeding or taking a skin treatment (like isotretinoin)? Tell us in your profile: your retinol and acid nights would change, as these actives aren’t right then.')}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={C.muted} />
+            </Pressable>
+          )
+        })()}
 
         {pausedNights.size ? (
           <Pressable onPress={() => navigation.navigate('Emergency')} style={[styles.card, { ...glassCard(C), flexDirection: 'row', alignItems: 'center' }]}>
@@ -823,7 +845,7 @@ export default function RekodScreen({ navigation }) {
             )
           })()}
         </BottomSheetModal>
-        <OwnProductPicker visible={!!own} userId={user?.id} onClose={() => setOwn(null)} onPick={chooseOwn} />
+        <OwnProductPicker visible={!!own} userId={user?.id} categories={own ? ownCategories(currentStep(own.period, own.index)) : null} onClose={() => setOwn(null)} onPick={chooseOwn} />
       </Shell>
     )
   }
@@ -1013,7 +1035,7 @@ export default function RekodScreen({ navigation }) {
           onKeep={() => decide(sheet.period, sheet.idx, 'keep')} onRemove={() => decide(sheet.period, sheet.idx, 'remove')}
           onOwn={() => { const s2 = sheet; setSheet(null); setOwn({ period: s2.period, index: s2.idx }) }}
           userId={user?.id} onPick={product => { const s2 = sheet; setSheet(null); chooseOption(s2.period, s2.idx, product) }} />
-        <OwnProductPicker visible={!!own} userId={user?.id} onClose={() => setOwn(null)} onPick={chooseOwn} />
+        <OwnProductPicker visible={!!own} userId={user?.id} categories={own ? ownCategories(currentStep(own.period, own.index)) : null} onClose={() => setOwn(null)} onPick={chooseOwn} />
       </Shell>
     )
   }
@@ -1391,8 +1413,12 @@ const styles = liveStyles(() => StyleSheet.create({
   option: { borderRadius: 18, padding: SPACING.lg },
 }))
 
+// The kinds of product a step accepts: its categories, else its product's.
+const ownCategories = step => (step?.cats?.length ? step.cats : step?.product?.category ? [step.product.category] : null)
+
 // Her own product instead of the one we chose: her shelf first, then search.
-function OwnProductPicker({ visible, userId, onClose, onPick }) {
+// Only products of this step's kind: her shelf and the search (Lita, 2026-12-01).
+function OwnProductPicker({ visible, userId, categories, onClose, onPick }) {
   const t = useT()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
@@ -1400,12 +1426,13 @@ function OwnProductPicker({ visible, userId, onClose, onPick }) {
     if (!visible) return
     let active = true
     const q = query.trim()
+    const fits = p => !categories?.length || categories.includes(p.category)
     const run = q.length >= 2
-      ? searchProducts(q)
-      : getMyProducts(userId).then(rows => rows.filter(r => r.product).map(r => r.product))
+      ? searchProducts(q, categories)
+      : getMyProducts(userId).then(rows => rows.filter(r => r.product && fits(r.product)).map(r => r.product))
     const timer = setTimeout(() => run.then(r => active && setResults(r || [])).catch(() => active && setResults([])), 250)
     return () => { active = false; clearTimeout(timer) }
-  }, [visible, query, userId])
+  }, [visible, query, userId, categories?.join()])
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.sheet}>

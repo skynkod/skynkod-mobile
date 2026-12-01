@@ -47,14 +47,14 @@ export default function ProductPickerScreen({ navigation, route }) {
     const id = ++requestId.current
     const timer = setTimeout(async () => {
       try {
-        const rows = await searchProducts(q)
+        const rows = await searchProducts(q, step.category)
         if (id === requestId.current) setResults(rows)
       } catch (error) {
         await logError('ProductPicker_search', error, { q }, 'warn')
       }
     }, 300)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, stepKey])
 
   // Best matches first; products with a photo win ties. Never suggest a
   // product the user should avoid (allergy, pregnancy...).

@@ -17,12 +17,14 @@ const safe = text => text.replace(/[,()*%{}"\\]/g, ' ').trim()
 const plain = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // Products whose name or brand contains every word typed.
-export const searchProducts = async (query) => {
+// categories: only products of a routine step's kind (an eye step never offers a cleanser, Lita 2026-12-01).
+export const searchProducts = async (query, categories) => {
   const words = safe(query).split(/\s+/).filter(w => w.length > 1).slice(0, 4)
   if (!words.length) return []
   let request = visible(supabase.from('products').select(FIELDS))
   // search_text is brand + name without accents, so "creme" finds "Crème".
   for (const w of words) request = request.ilike('search_text', `%${plain(w)}%`)
+  if (categories?.length) request = request.in('category', categories)
   const { data, error } = await request.order('photo_url', { ascending: true, nullsFirst: false }).limit(30)
   if (error) throw error
   return data || []
