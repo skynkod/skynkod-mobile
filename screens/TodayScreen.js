@@ -525,8 +525,9 @@ export default function TodayScreen({ navigation, route }) {
     }
     return (
       <View style={[styles.logCard, { ...glassCard(colors), borderColor: colors.border }]}>
-        {/* Always opens the routine, even while it's in progress (Lita, 2026-12-02) */}
-        <Pressable onPress={() => { tap(); count.total ? (plan ? navigation.navigate('Rekod') : navigation.navigate('Routines', { tab: period })) : navigation.navigate('RoutineBuilder', { period, startedAt: Date.now() }) }} style={styles.logRow}>
+        {/* Always opens the routine itself, even while it's in progress and even with a Rekod plan:
+            Rekod is the programme that builds the routine, not the routine (Lita, 2026-12-02) */}
+        <Pressable onPress={() => { tap(); count.total ? navigation.navigate('Routines', { tab: period }) : navigation.navigate('RoutineBuilder', { period, startedAt: Date.now() }) }} style={styles.logRow}>
           <View style={[styles.logIcon, { ...glassBubble(colors), backgroundColor: complete ? colors.successSoft : colors.primarySoft }]}>
             <FeatureIcon glossy name={complete ? 'checkmark' : icon} size={20} color={complete ? colors.success : colors.primary} />
           </View>
@@ -584,7 +585,7 @@ export default function TodayScreen({ navigation, route }) {
                 {t('Paused for now:')} {adjustedOf(period).paused.filter(x => x.reason !== 'skin state' && x.reason !== 'avoid').map(x => x.step.product).join(', ')}
               </Text>
             ) : null}
-            <Pressable onPress={() => (plan ? navigation.navigate('Rekod') : navigation.navigate('Routines', { tab: period }))} style={{ paddingTop: SPACING.sm }}>
+            <Pressable onPress={() => navigation.navigate('Routines', { tab: period })} style={{ paddingTop: SPACING.sm }}>
               <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{t('See my whole routine')} ›</Text>
             </Pressable>
           </View>
@@ -651,7 +652,7 @@ export default function TodayScreen({ navigation, route }) {
           </View>
           <Text style={[GTYPE.body, { color: colors.text, marginTop: SPACING.sm, lineHeight: 21 }]}>{t('3 short evenings this week. Your evening routine may be too long for you right now. Shorten it?')}</Text>
           <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>
-            <Pressable onPress={() => { closeSimplify(); plan ? navigation.navigate('Rekod') : navigation.navigate('Routines', { tab: 'evening' }) }} style={[styles.emptyBtn, { flex: 1, backgroundColor: colors.primary, overflow: 'hidden' }]}><GlossyFill />
+            <Pressable onPress={() => { closeSimplify(); navigation.navigate('Routines', { tab: 'evening' }) }} style={[styles.emptyBtn, { flex: 1, backgroundColor: colors.primary, overflow: 'hidden' }]}><GlossyFill />
               <Text style={[GTYPE.bodyStrong, { color: colors.onPrimary }]}>{t('Shorten it')}</Text>
             </Pressable>
             <Pressable onPress={closeSimplify} style={[styles.emptyBtn, { flex: 1, borderWidth: 1, borderColor: colors.border }]}>
