@@ -87,4 +87,17 @@ export default {
   'Remove makeup and sunscreen before bed': 'Démaquille-toi et retire ta crème solaire avant de dormir',
   'Don’t pick at spots: they heal faster and leave fewer marks': 'Ne touche pas à tes boutons : ils guérissent plus vite et laissent moins de marques',
   'Breakouts always in the same place? Look at what touches that spot every day.': 'Des boutons toujours au même endroit ? Regarde ce qui touche cette zone chaque jour.',
+  // Air quality
+  'Air quality': 'Qualité de l’air',
+  'Clean': 'Bonne',
+  'Fair': 'Correcte',
+  'Moderate': 'Moyenne',
+  'Poor': 'Mauvaise',
+  'Very poor': 'Très mauvaise',
+  'Extremely poor': 'Extrêmement mauvaise',
+  'Air quality: {level} ({aqi})': 'Qualité de l’air : {level} ({aqi})',
+  'Clean air today: nothing special for your skin.': 'Air propre aujourd’hui : rien de particulier pour ta peau.',
+  'Some pollution in the air. Cleanse your face well tonight to remove particles, and an antioxidant serum (vitamin C) in the morning helps protect your skin.': 'Un peu de pollution dans l’air. Nettoie bien ton visage ce soir pour retirer les particules, et un sérum antioxydant (vitamine C) le matin aide à protéger ta peau.',
+  'Polluted air today: particles stick to your skin, dull it and can irritate it. In the morning an antioxidant serum (vitamin C, niacinamide) under your sunscreen; tonight a thorough cleanse, twice if you wore makeup or sunscreen, and a soothing cream.': 'Air pollué aujourd’hui : les particules se collent à ta peau, la ternissent et peuvent l’irriter. Le matin, un sérum antioxydant (vitamine C, niacinamide) sous ta crème solaire ; le soir, un nettoyage soigneux, deux fois si tu as porté du maquillage ou de la crème solaire, et une crème apaisante.',
+  'Weather and air quality from Open-Meteo, for your approximate location.': 'Météo et qualité de l’air Open-Meteo, pour ta position approximative.',
 }

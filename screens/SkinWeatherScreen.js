@@ -12,6 +12,7 @@ import { useAuth } from '../utils/AuthContext'
 import { useSkinProfile } from '../utils/useSkinProfile'
 import { getWeatherNow, getForecastWeather } from '../utils/skin-weather'
 import { weatherTips, dayLabel } from '../utils/weather-tips'
+import { getAirQuality, airLevel, airTip } from '../utils/air-quality'
 import { SPACING, RADIUS } from '../utils/theme'
 
 // The skin weather in detail (Lita, 2026-12-02): where she is, the numbers of
@@ -31,6 +32,7 @@ export default function SkinWeatherScreen({ navigation }) {
   const [now, setNow] = useState(null)
   const [days, setDays] = useState(null)
   const [place, setPlace] = useState(null)
+  const [air, setAir] = useState(null)
   const [failed, setFailed] = useState(false)
 
   const load = useCallback(() => {
@@ -38,6 +40,7 @@ export default function SkinWeatherScreen({ navigation }) {
     setFailed(false)
     getWeatherNow(coords).then(setNow).catch(() => setFailed(true))
     getForecastWeather(coords).then(setDays).catch(() => setFailed(true))
+    getAirQuality(coords).then(setAir).catch(() => {})
     Location.reverseGeocodeAsync({ latitude: coords.latitude, longitude: coords.longitude })
       .then(([p]) => setPlace([p?.city || p?.subregion, p?.country].filter(Boolean).join(', ') || null))
       .catch(() => {})
@@ -68,7 +71,8 @@ export default function SkinWeatherScreen({ navigation }) {
 
   const today = days?.[0]
   const kind = now ? skyKind(now.code, now.isDay) : today ? skyKind(today.code) : 'cloudy'
-  const tips = weatherTips(today, profile).map(tip => ({ ...tip, params: tip.params?.hour != null ? { ...tip.params, hour: hourOf(tip.params.hour) } : tip.params }))
+  const air_ = airTip(air)
+  const tips = [...weatherTips(today, profile).slice(0, 1), ...(air_ ? [{ ...air_, params: { ...air_.params, level: t(air_.params.level) } }] : []), ...weatherTips(today, profile).slice(1)].map(tip => ({ ...tip, params: tip.params?.hour != null ? { ...tip.params, hour: hourOf(tip.params.hour) } : tip.params }))
 
   return (
     <Screen back title={t('Skin weather')} subtitle={place || undefined} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
@@ -97,6 +101,7 @@ export default function SkinWeatherScreen({ navigation }) {
               ['water-outline', t('Humidity now'), now ? pct(now.humidity) : '–'],
               ['leaf-outline', t('Driest air today'), today ? pct(Math.round(today.humidityMin)) : '–'],
               ['flag-outline', t('Wind'), today ? `${Math.round(today.windMax)} km/h` : '–'],
+              ...(air ? [['cloudy-outline', t('Air quality'), `${t(airLevel(air.aqi).label)} · ${air.aqi}`]] : []),
             ].map(([icon, label, value]) => (
               <View key={label} style={[styles.cell, { backgroundColor: colors.primarySoft }]}>
                 <FeatureIcon name={icon} size={15} color={colors.primary} />
@@ -140,7 +145,7 @@ export default function SkinWeatherScreen({ navigation }) {
         </>
       ) : null}
 
-      <Text style={[GTYPE.caption, { color: colors.muted, marginTop: SPACING.lg, lineHeight: 17 }]}>{t('Weather from Open-Meteo, for your approximate location.')}</Text>
+      <Text style={[GTYPE.caption, { color: colors.muted, marginTop: SPACING.lg, lineHeight: 17 }]}>{t('Weather and air quality from Open-Meteo, for your approximate location.')}</Text>
     </Screen>
   )
 }
