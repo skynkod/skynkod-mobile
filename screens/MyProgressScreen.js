@@ -23,7 +23,7 @@ const TREND = {
   harder: 'A harder couple of weeks, that’s normal. Keep your routine gentle.',
   start: 'Your first weeks: keep checking in to see your trend.',
 }
-const LEVEL = { none: 'None', light: 'Light', visible: 'Visible' }
+const LEVEL = { none: 'None seen', light: 'A little', visible: 'Visible' } // words that fit any sign in French: "Rougeurs : Rien → Un peu" (audit 2026-12-02)
 
 // My progress: the reward for the daily effort. Mood over 4 weeks, routine
 // regularity, the problems that come back, and Dekod if she scans.

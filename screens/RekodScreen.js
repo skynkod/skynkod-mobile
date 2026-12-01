@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import { markAsked } from '../utils/ask-pace'
 import { View, Text, Pressable, StyleSheet, Alert, ScrollView, ActivityIndicator, Modal, TextInput } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
 import Svg, { Circle } from 'react-native-svg'
 import { useAuth } from '../utils/AuthContext'
+import { canStepUp } from '../utils/rekod-schedule'
 import { useT } from '../utils/LanguageContext'
 import { useSkinProfile } from '../utils/useSkinProfile'
 import { getEntriesBetween } from '../utils/journal-day'
@@ -43,7 +44,7 @@ import {
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 // Each goal's issue sheet (utils/encyclopedia/conditions.js).
 const GOAL_CONDITION = { clear: 'inflammatory-acne', spots: 'pih', antiaging: 'fine-lines', glow: 'dullness', pores: 'enlarged-pores', calm: 'sensitive-skin', hydration: 'dehydrated-skin' }
-const LEVEL_LABEL = { none: 'None', light: 'Light', visible: 'Visible' }
+const LEVEL_LABEL = { none: 'None seen', light: 'A little', visible: 'Visible' } // words that fit any sign in French: "Rougeurs : Rien → Un peu" (audit 2026-12-02)
 // Her goals' titles in her language ("Clear skin · Glow").
 const goalsTitleT = (t, plan) => goalsTitle(plan).split(' · ').map(g => t(g)).join(' · ')
 // A week's change in the full plan: 'Retinol: 3 nights' is too short for the
@@ -68,11 +69,33 @@ const REACTIVE = ['Rosacea', 'Eczema', 'Perioral dermatitis', 'Sensitivity']
 const C = livePalette({ plum: ['#5E3F56', '#E8D6E1'] })
 
 function Shell({ navigation, overline, title, subtitle, footer, children, onBack, scroll = true }) {
-  const t = useT()
+  const bar = <ShellBar navigation={navigation} onBack={onBack} />
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: C.solid || C.bg }}>
 <PageBackdrop />
-      <View style={styles.topBar}>
+      {/* The text slid under the fixed title bar (audit 2026-12-02): on Rekod's own page the bar
+          scrolls away with it; inside its steps it stays, for the back arrow, on the page's colour. */}
+      {scroll && !onBack ? null : bar}
+      {scroll ? (
+        <ScrollView contentContainerStyle={{ paddingBottom: SPACING.xxxl }} showsVerticalScrollIndicator={false}>
+          {onBack ? null : bar}
+          <View style={{ paddingHorizontal: SPACING.xl }}>
+          {overline ? <Text style={[GTYPE.overline, { color: C.primary }]}>{overline}</Text> : null}
+          {title ? <Text style={[styles.title, { color: C.text }]}>{title}</Text> : null}
+          {subtitle ? <Text style={[GTYPE.body, { color: C.muted, marginTop: 4 }]}>{subtitle}</Text> : null}
+          {children}
+          </View>
+        </ScrollView>
+      ) : <View style={[styles.scroll, { flex: 1 }]}>{children}</View>}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
+    </SafeAreaView>
+  )
+}
+
+function ShellBar({ navigation, onBack }) {
+  const t = useT()
+  return (
+      <View style={[styles.topBar, onBack && { backgroundColor: C.solid || C.bg, zIndex: 2 }]}>
         {/* Rekod is a tab now: a back arrow only inside its own steps */}
         {onBack ? (
           <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Back')}>
@@ -91,16 +114,6 @@ function Shell({ navigation, overline, title, subtitle, footer, children, onBack
           </Pressable>
         ) : <View style={{ width: 24 }} />}
       </View>
-      {scroll ? (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {overline ? <Text style={[GTYPE.overline, { color: C.primary }]}>{overline}</Text> : null}
-          {title ? <Text style={[styles.title, { color: C.text }]}>{title}</Text> : null}
-          {subtitle ? <Text style={[GTYPE.body, { color: C.muted, marginTop: 4 }]}>{subtitle}</Text> : null}
-          {children}
-        </ScrollView>
-      ) : <View style={[styles.scroll, { flex: 1 }]}>{children}</View>}
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
-    </SafeAreaView>
   )
 }
 
@@ -163,7 +176,8 @@ export default function RekodScreen({ navigation }) {
   const [regularity, setRegularity] = useState(null)
   React.useEffect(() => {
     if (!user?.id || !plan || !programmeFinished(plan)) return
-    regularityOf(user.id, plan).then(setRegularity).catch(() => setRegularity(1))
+    // Not computed (offline): no figure rather than a false "100%" (audit 2026-12-02).
+    regularityOf(user.id, plan).then(setRegularity).catch(() => setRegularity(null))
   }, [user?.id, plan?.startedAt, plan?.maintenance, plan?.extraWeeks])
   const [draft, setDraft] = useState(null) // the plan being previewed, before joining
   // The explanation shows until she hides it; then Rekod opens on the goals.
@@ -221,6 +235,7 @@ export default function RekodScreen({ navigation }) {
       syncSmartReminders(user.id)
     } catch (error) {
       logError('Rekod_retinolNights', error)
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
     }
   }
   const moreRetinol = () => {
@@ -244,6 +259,7 @@ export default function RekodScreen({ navigation }) {
       track(ready ? 'rekod_step_up' : 'rekod_step_up_later')
     } catch (error) {
       logError('Rekod_stepUp', error)
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
     }
   }
 
@@ -348,12 +364,15 @@ export default function RekodScreen({ navigation }) {
   // What was already known when the quiz started: an answer saved during the
   // quiz no longer removes its question from the count, or from the way back.
   const [quizStart, setQuizStart] = useState(null)
+  const [picks, setPicks] = useState({}) // the questions she answered in this quiz
   const asked = quizStart || { reactivity: !!known.reactivity, actives: !!known.actives }
   const confirmGoals = (list = picked) => {
     setQuizStart({ reactivity: !!known.reactivity, actives: !!known.actives })
+    setPicks({})
     const reactive = profile?.skin_type === 'Sensitive' || [...(profile?.skin_conditions || []), ...(profile?.skin_concerns || [])].some(c => REACTIVE.includes(c))
     const base = { goal: list[0], goals: list, sensitive: reactive || known.reactivity === 'often' }
-    if (!known.reactivity) { setAnswers(base); return setStep('sensitive') }
+    // Her experience with actives is kept even when the sensitivity question comes first (audit 2026-12-02).
+    if (!known.reactivity) { setAnswers(known.actives ? { ...base, experience: known.actives } : base); return setStep('sensitive') }
     if (!known.actives) { setAnswers(base); return setStep('experience') }
     const withExp = { ...base, experience: known.actives }
     setAnswers(withExp)
@@ -399,6 +418,7 @@ export default function RekodScreen({ navigation }) {
   }
 
   const answer = (key, value) => {
+    setPicks(p => ({ ...p, [key]: true }))
     if (key === 'sensitive') remember({ reactivity: value ? 'often' : 'rarely' })
     if (key === 'experience') remember({ actives: value })
     const next = { ...answers, [key]: value }
@@ -410,7 +430,11 @@ export default function RekodScreen({ navigation }) {
     else buildPreview(next)
   }
 
+  // One tap only: a second "Start my Rekod" would save the Rekod routine as her "before" (audit 2026-12-02).
+  const adopting = useRef(false)
   const adopt = async () => {
+    if (adopting.current) return
+    adopting.current = true
     setBusy(true)
     try {
       const day0 = recentScan(scans) || olderDay0
@@ -424,6 +448,7 @@ export default function RekodScreen({ navigation }) {
       await logError('Rekod_start', error)
       Alert.alert(t('Something went wrong'), t('Your programme could not be saved. Please try again.'))
     } finally {
+      adopting.current = false
       setBusy(false)
     }
   }
@@ -807,7 +832,7 @@ export default function RekodScreen({ navigation }) {
 
         <StepSheet step={sheet && routine?.[sheet.period]?.[sheet.idx]} onClose={() => setSheet(null)} navigation={navigation}
           onKeep={() => decide(sheet.period, sheet.idx, 'keep')} onRemove={() => decide(sheet.period, sheet.idx, 'remove')}
-          onOwn={() => { const s2 = sheet; setSheet(null); setOwn({ period: s2.period, index: s2.idx }) }}
+          onOwn={() => { const s2 = sheet; setSheet(null); setTimeout(() => setOwn({ period: s2.period, index: s2.idx }), 400) }}
           userId={user?.id} onPick={product => { const s2 = sheet; setSheet(null); chooseOption(s2.period, s2.idx, product) }} />
         <BottomSheetModal visible={checkOpen} onClose={() => setCheckOpen(false)}>
           <Text style={[styles.sheetTitle, { color: C.text }]}>{plan.maintenance ? t('Is your skin still doing well?') : t('Any stinging or redness this week?')}</Text>
@@ -834,9 +859,10 @@ export default function RekodScreen({ navigation }) {
                   <Text style={[GTYPE.caption, { color: C.primary, marginTop: SPACING.md }]}>{fromJournal === suggested && fromDekod !== suggested ? t('Your journal this week suggests the highlighted answer.') : t('Your latest Dekod suggests the highlighted answer.')}</Text>
                 ) : null}
                 <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
-                  {[['good', 'All good', purging ? 'Same level while your skin purges' : 'Next week, a little more'], ['little', 'A little', 'We stay at this level'], ['lot', 'A lot', 'We slow down and let your skin rest']].map(([v, l, h]) => (
+                  {[['good', 'All good', purging ? 'Same level while your skin purges' : canStepUp(plan) ? 'Next week, a little more' : 'We keep this pace'], ['little', 'A little', 'We stay at this level'], ['lot', 'A lot', 'We slow down and let your skin rest']].map(([v, l, h]) => (
                     <Pressable key={v} disabled={busy} onPress={async () => { tap(); await checkIn(v); setCheckOpen(false) }} style={({ pressed }) => [styles.option, { backgroundColor: C.card, borderColor: suggested === v ? C.primary : C.border, borderWidth: suggested === v ? 2 : 1, opacity: pressed ? 0.8 : 1 }]}>
-                      <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t(l)}{suggested === v ? (fromJournal === v && fromDekod !== v ? ` · ${t('your journal')}` : ' · Dekod') : ''}</Text>
+                      {/* The highlight and the line above say where the suggestion comes from: no "· Dekod" glued to the answer (audit 2026-12-02) */}
+                      <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t(l)}</Text>
                       <Text style={[GTYPE.caption, { color: C.muted }]}>{t(h)}</Text>
                     </Pressable>
                   ))}
@@ -1033,7 +1059,7 @@ export default function RekodScreen({ navigation }) {
         {draft ? <FullPlan visible={fullOpen} onClose={() => setFullOpen(false)} plan={draft} routine={preview} /> : null}
         <StepSheet step={sheet && preview?.[sheet.period]?.[sheet.idx]} onClose={() => setSheet(null)} navigation={navigation}
           onKeep={() => decide(sheet.period, sheet.idx, 'keep')} onRemove={() => decide(sheet.period, sheet.idx, 'remove')}
-          onOwn={() => { const s2 = sheet; setSheet(null); setOwn({ period: s2.period, index: s2.idx }) }}
+          onOwn={() => { const s2 = sheet; setSheet(null); setTimeout(() => setOwn({ period: s2.period, index: s2.idx }), 400) }}
           userId={user?.id} onPick={product => { const s2 = sheet; setSheet(null); chooseOption(s2.period, s2.idx, product) }} />
         <OwnProductPicker visible={!!own} userId={user?.id} categories={own ? ownCategories(currentStep(own.period, own.index)) : null} onClose={() => setOwn(null)} onPick={chooseOwn} />
       </Shell>
@@ -1057,7 +1083,8 @@ export default function RekodScreen({ navigation }) {
       {q.sub ? <Text style={[GTYPE.body, { color: C.textSecondary }]}>{t(q.sub)}</Text> : null}
       <View style={{ gap: SPACING.md, marginTop: SPACING.xl }}>
         {q.options.map(o => {
-          const selected = answers[step] === o.v
+          // Only what she tapped in this quiz looks chosen: "Rarely" isn't pre-selected (audit 2026-12-02).
+          const selected = picks[q.key || step] && answers[q.key || step] === o.v
           return (
             <Pressable key={String(o.v)} onPress={() => { tap(); answer(q.key || step, o.v) }} style={({ pressed }) => [styles.option, {
               backgroundColor: selected ? C.primarySoft : C.card,
@@ -1118,7 +1145,10 @@ function Ring({ progress, label, sub }) {
 // Morning / Evening tabs; each step is a compact row, details open in a sheet.
 function RoutineTabs({ routine, onOpen, paused }) {
   const t = useT()
-  const [tab, setTab] = useState(new Date().getHours() >= 16 ? 'evening' : 'morning')
+  const periodNow = () => (new Date().getHours() >= 16 ? 'evening' : 'morning')
+  const [tab, setTab] = useState(periodNow)
+  // Opened in the morning and come back to in the evening: the tab follows the time (audit 2026-12-02).
+  useFocusEffect(useCallback(() => { setTab(periodNow()) }, []))
   const steps = routine?.[tab] || []
   return (
     <View style={{ marginTop: SPACING.xl }}>

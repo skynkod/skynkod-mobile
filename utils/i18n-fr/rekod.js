@@ -11,6 +11,10 @@ export default {
   'Light': 'Léger',
   'Visible': 'Visible',
   'Not read': 'Non lu',
+  // Audit 2026-12-02 (Rekod)
+  'None seen': 'Rien',
+  'We keep this pace': 'On garde ce rythme',
+  'The product you chose no longer suits your skin with your latest answers, so Rekod put a safe one back. You can change it again.': 'Le produit que tu avais choisi ne convient plus à ta peau avec tes dernières réponses : Rekod a remis un produit sûr. Tu peux le changer à nouveau.',
   'No 100% safe alternative yet': 'Pas encore d’alternative 100 % sûre',
   'We couldn\'t find a product in our catalogue that is 100% safe for your skin for this step. You can choose a product you know instead.': 'On n’a pas trouvé dans notre catalogue de produit 100 % sûr pour ta peau à cette étape. Tu peux choisir un produit que tu connais.',
   'Choose my own': 'Choisir le mien',

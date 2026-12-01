@@ -24,7 +24,7 @@ import FeatureIcon from '../components/FeatureIcon'
 
 const LABEL = 'Dekod · Premium'
 
-const LEVEL = { none: 'None', light: 'Light', visible: 'Visible' }
+const LEVEL = { none: 'None seen', light: 'A little', visible: 'Visible' } // words that fit any sign in French: "Rougeurs : Rien → Un peu" (audit 2026-12-02)
 const LEVEL_COLOR = { none: P.success, light: P.primary, visible: P.warn }
 // Where each point shows on a face inside the oval photo (x, y as a share of the photo), and the side its label goes.
 // Shine on the forehead, redness on one cheek, dryness on the other, spots on the chin (as on skynkod.com).

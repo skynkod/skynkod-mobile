@@ -952,7 +952,7 @@ export default function TodayScreen({ navigation, route }) {
         <View style={styles.programmeIcon}><FeatureIcon name="rekod" size={22} color="#FFFFFF" /></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.programmeKicker}>{plan ? t('WEEK {n} OF {total}', { n: Math.min(weekOf(plan), planWeeks(plan)), total: planWeeks(plan) }) : t('PREMIUM · REKOD')}</Text>
-          <Text style={styles.programmeTitle} numberOfLines={1}>{plan ? goalsTitle(plan) : t('Rekod: your skin programme, made for you')}</Text>
+          <Text style={styles.programmeTitle} numberOfLines={1}>{plan ? goalsTitle(plan).split(' · ').map(g => t(g)).join(' · ') : t('Rekod: your skin programme, made for you')}</Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="#C5A8BB" />
       </Pressable>

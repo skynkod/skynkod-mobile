@@ -34,8 +34,10 @@ export const planWeeks = (plan) => {
   return weeks + (plan.extraWeeks || 0)
 }
 // With "Calm skin", the barrier comes first: calm rules for the first 4 weeks
-// (the whole plan when calm is the only goal).
-export const calmPhase = (plan, now = new Date()) => goalsOf(plan).includes('calm') && (goalsOf(plan).length === 1 || weekOf(plan, now) < 5)
+// (the whole plan, extensions and maintenance included, when calm is the only
+// goal or comes with hydration only: neither ever needs retinol or acids, audit 2026-12-02).
+const GENTLE_GOALS = ['calm', 'hydration']
+export const calmPhase = (plan, now = new Date()) => goalsOf(plan).includes('calm') && (goalsOf(plan).every(g => GENTLE_GOALS.includes(g)) || weekOf(plan, now) < 5)
 // Why the plan lasts this long, from the goal that sets the length.
 export const planWhy = plan => goalOf(goalsOf(plan).reduce((a, g) => (goalOf(g).weeks > goalOf(a).weeks ? g : a), goalsOf(plan)[0])).why
 
@@ -336,6 +338,9 @@ export const checkInDue = (plan, now = new Date()) => {
 // reached 4 strong nights by week 3). "A lot" also rests the skin for 7 days.
 // During a purge ("Purging or a reaction?"), "all good" keeps the level: the
 // skin isn't pushed harder while it purges (Lita, 2026-10-25).
+// Whether "All good" can still add a little: not in maintenance, nor at her top level (audit 2026-12-02).
+export const canStepUp = plan => !plan.maintenance && plan.level < (TARGET[plan.experience] ?? 2)
+
 export const applyCheckIn = (plan, answer, now = new Date(), { hold = false } = {}) => {
   const week = weekOf(plan, now)
   const since = plan.levelSince ?? 1

@@ -6,7 +6,7 @@
 
 import { supabase } from './supabase'
 import { findIngredients, productMatch, isUnsuitable, getIngredient } from './ingredients-guide'
-import { allProductsByCategory, getMyProducts, addToMyProducts } from './catalog'
+import { allProductsByCategory, getMyProducts, addToMyProducts, getProductsByIds } from './catalog'
 import { saveRoutine } from './routines-service'
 import { getUserProfile } from './supabase'
 import { engineProfile } from './skin-quiz'
@@ -146,7 +146,9 @@ const chooser = async (userId, profile, pref = 'own') => {
     const o = { ...opts, exclude: opts.unique ? used : [], avoid: opts.unique && face ? [...usedActives] : [] }
     const ownList = mine.filter(p => categories.includes(p.category))
     const key = categories.join('|')
-    cache[key] = cache[key] || (await allProductsByCategory(categories).catch(() => [])).filter(allowed)
+    // A catalogue that didn't load is an error, never "no product": an empty answer
+    // would save an empty routine over the right one (audit 2026-12-02).
+    cache[key] = cache[key] || (await allProductsByCategory(categories)).filter(allowed)
     // Her own 100% safe product, else a 100% safe one from the catalogue; a
     // "not 100% safe" product only when nothing safe exists anywhere.
     const own = pickFrom(ownList, profile, { ...o, level: 'safe' })
@@ -358,13 +360,20 @@ const loadProfile = async (userId) => {
   return engineProfile(p)
 }
 
+// Her own answer to "does your skin react often?". Plans made before it was kept
+// apart: their saved `sensitive` counted, unless it came from a reactive condition.
+const sensitiveAnswer = plan => (plan.sensitiveAnswer != null ? !!plan.sensitiveAnswer : !!plan.sensitive && !plan.reactive)
+
 export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   const profile = await loadProfile(userId).catch(error => { if (givenProfile) return givenProfile; throw error })
   // The latest skin profile decides the precautions (a new diagnosis, a new treatment).
   const pregnantNow = ['pregnant', 'breastfeeding'].includes(profile?.pregnancy)
   const goalsIn = (basePlan.goals?.length ? basePlan.goals : [basePlan.goal])
   const plan = {
-    ...basePlan, reactive: !!basePlan.reactive || isReactive(profile), fragile: !!profile.fragile, sensitive: !!basePlan.sensitive || isReactive(profile) || !!profile.fragile, pregnant: pregnantNow,
+    // Reactive and sensitive follow her profile today: a condition she removed no
+    // longer blocks exfoliation for good (audit 2026-12-02). Her own quiz answer
+    // ("my skin reacts often") stays.
+    ...basePlan, reactive: isReactive(profile), fragile: !!profile.fragile, sensitive: sensitiveAnswer(basePlan) || isReactive(profile) || !!profile.fragile, pregnant: pregnantNow,
     // The new sign-up answers (Lita, 2026-10-27): young skin, deeper tones, menopause.
     young: profile.ageRange === 0 && !goalsIn.some(g => ['antiaging', 'clear', 'spots'].includes(g)),
     deep: profile.tone != null && profile.tone >= 3,
@@ -427,7 +436,10 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   // A peel or a high-strength acid only for a skin used to actives (audit 2026-10-25:
   // a 30% AHA peel came up for a skin with "some" experience).
   const tooStrongAcid = p => /peel/i.test(p.name || '') || Number((p.name || '').match(/(\d+(?:[.,]\d+)?)\s?%/)?.[1]?.replace(',', '.') || 0) >= 15
-  const exfoliant = await pick(['exfoliant', 'toner', 'serum'], { want: exWant, wantRequired: true, unique: true, prefer: p => p.category === 'exfoliant', reject: plan.experience === 'used' && !plan.sensitive && !plan.deep ? null : tooStrongAcid })
+  // Never a hidden retinoid in the exfoliant ("AHA + retinol"): it would add retinol on
+  // acid nights (audit 2026-12-02). Nor an acid in the retinoid, for the same reason.
+  const hasRetinoid = p => has(p, ['retinol']) || /retin(ol|al|oid)|bakuchiol/i.test(p.name || '')
+  const exfoliant = await pick(['exfoliant', 'toner', 'serum'], { want: exWant, wantRequired: true, unique: true, prefer: p => p.category === 'exfoliant', reject: plan.experience === 'used' && !plan.sensitive && !plan.deep ? hasRetinoid : p => hasRetinoid(p) || tooStrongAcid(p) })
   // Reactive conditions start with azelaic acid; a retinoid only after 4 calm weeks.
   const retinoidWant = { azelaic: ['azelaic'], gentle: ['bakuchiol', 'peptides'], retinol: ['retinol'] }[treatmentOf(plan)]
   // A low retinol: 0.1–0.2%, a starter or an emulsion (rules, section 3).
@@ -437,7 +449,8 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   const isRetinal = p => /retinal/i.test(p.name || '')
   const strongRetinal = p => isRetinal(p) && /0[.,]2|intense/i.test(p.name || '')
   const RUNG_PREFER = [p => !isRetinal(p) && gentleStrength(p), p => isRetinal(p) && !strongRetinal(p), strongRetinal]
-  const retinoid = await pick(['serum', 'moisturizer'], { want: retinoidWant, wantRequired: true, unique: true, prefer: retinoidWant[0] === 'retinol' ? RUNG_PREFER[Math.min(retinoidRung(plan), 2)] : null })
+  const acidInside = p => has(p, ['glycolic', 'salicylic', 'lactic', 'mandelic'], 8)
+  const retinoid = await pick(['serum', 'moisturizer'], { want: retinoidWant, wantRequired: true, unique: true, reject: retinoidWant[0] === 'azelaic' ? null : acidInside, prefer: retinoidWant[0] === 'retinol' ? RUNG_PREFER[Math.min(retinoidRung(plan), 2)] : null })
   // A strong step with no safe product: its nights become repair nights, so the
   // calendar never shows a night with nothing to do.
   plan.missing = [!exfoliant && 'exfoliation', !retinoid && 'retinoid'].filter(Boolean)
@@ -482,6 +495,15 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   const isScrub = c => c && /scrub|exfoli|gommage/i.test(c.product.name || '')
   const isMask = c => c && /mask|masque|sleeping|overnight/i.test(c.product.name || '')
 
+  // Lip scrub and lip mask on gentle nights only, never with retinol or acids, and
+  // they move with the week when a short evening shifts it (audit 2026-12-02).
+  // A reset night first, ideally not right after a strong night.
+  const strongAt = i => ['retinoid', 'exfoliation'].includes(week[(i + 7) % 7])
+  const gentleIdx = ['reset', 'repair'].flatMap(n => week.map((x, i) => (x === n ? i : null)).filter(i => i !== null))
+  const calmIdx = [...gentleIdx.filter(i => !strongAt(i - 1) && !strongAt(i + 1)), ...gentleIdx]
+  const scrubDay = calmIdx.length ? JS_DAY[calmIdx[0]] : null
+  const maskDays = [...new Set(calmIdx.map(i => JS_DAY[i]))].filter(d => d !== scrubDay).slice(0, 2).sort()
+
   // Benzoyl peroxide in its turn, on repair and reset nights only.
   const spotNights = [...daysFor('repair'), ...daysFor('reset')].sort()
   const spotTreatment = spotProduct && nowWeek >= intro.benzoyl && spotNights.length ? spotProduct : null
@@ -499,9 +521,10 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
     stepFrom('moisturizer', 'Moisturize', moisturizer, { cats: ['moisturizer'], ...creamExtra(plan) }, moistWant),
     // No lip scrub on fragile lips (isotretinoin, a prescription cream) or in the simple routine.
     // Nor when the glycolic big tip shows: it replaces the scrub (Lita, 2026-11-11).
-    !plan.fragile && !simple && !(lipBalm && lipGlycolicOk) && isScrub(lipScrub) && stepFrom('lipscrub', 'Lip scrub', lipScrub, { days: [3], night: 'lip-scrub', cats: ['lip care'], ...OPTIONAL_STEP }),
+    // Nor on a sensitive skin (audit 2026-12-02).
+    !plan.fragile && !plan.sensitive && !simple && scrubDay !== null && !(lipBalm && lipGlycolicOk) && isScrub(lipScrub) && stepFrom('lipscrub', 'Lip scrub', lipScrub, { days: [scrubDay], night: 'lip-scrub', cats: ['lip care'], ...OPTIONAL_STEP }),
     lipBalm && stepFrom('lips', 'Lips', lipBalm, withTip({ cats: ['lip care'], ...lipNight }, lipBigTip), lipWant),
-    !simple && isMask(lipMask) && stepFrom('lipmask', 'Lip mask', lipMask, { days: [0, 4], night: 'lip-mask', cats: ['lip care'], ...OPTIONAL_STEP }),
+    !simple && maskDays.length && isMask(lipMask) && stepFrom('lipmask', 'Lip mask', lipMask, { days: maskDays, night: 'lip-mask', cats: ['lip care'], ...OPTIONAL_STEP }),
   ].filter(Boolean)
 
   // Her own decisions about flagged steps: removed ones stay out, accepted ones
@@ -614,9 +637,30 @@ export const replaceRoutineStep = async (userId, period, index, step) => {
 // A rebuilt routine keeps the products she chose herself. Her own product stays
 // only while the step keeps the same active: when azelaic acid makes way for
 // retinol, the step gets a retinol product (audit 3).
-const keepOwnProducts = (fresh = [], current = []) => {
+// Her own product is checked again against her profile today (audit 2026-12-02):
+// pregnancy, a new allergy or treatment, or a strong active in a gentle step
+// (a retinol cream next to the retinol nights) puts Rekod's safe product back.
+const OWN_REPLACED_WHY = 'The product you chose no longer suits your skin with your latest answers, so Rekod put a safe one back. You can change it again.'
+const strongStepKeys = ['exfoliant', 'treatment']
+const keepOwnProducts = async (fresh = [], current = [], profile = null) => {
   const sameStep = (c, step) => c.custom && c.key === step.key && c.night === step.night && JSON.stringify(c.want || []) === JSON.stringify(step.want || [])
-  return fresh.map(step => current.find(c => sameStep(c, step)) ? { ...current.find(c => sameStep(c, step)), days: step.days } : step)
+  const own = fresh.map(step => current.find(c => sameStep(c, step)) || null)
+  const ids = own.filter(Boolean).map(c => c.product_id).filter(Boolean)
+  // Not checkable right now (offline): kept as it was, checked at the next rebuild.
+  const products = profile && ids.length ? await getProductsByIds(ids).catch(() => null) : null
+  return fresh.map((step, i) => {
+    const mine = own[i]
+    if (!mine) return step
+    const product = products?.find(p => p.id === mine.product_id)
+    if (product) {
+      const gentleStep = !strongStepKeys.includes(step.key) && step.night !== 'lip-scrub'
+      if (reasonsAgainst(product, profile).length || (gentleStep && isStrong(product))) {
+        return { ...step, ownReplaced: mine.product, why: OWN_REPLACED_WHY }
+      }
+      return { ...mine, days: step.days, issues: isSafeFor(product, profile) ? [] : safetyIssues(product, profile) }
+    }
+    return { ...mine, days: step.days }
+  })
 }
 
 // Her saved morning and evening routines, the latest of each.
@@ -630,7 +674,7 @@ const currentRoutine = async (userId) => {
 // products she chose herself. Saves only when something changed.
 export const refreshRekodRoutine = async (userId, plan) => {
   const profile = await loadProfile(userId)
-  const flags = { reactive: !!plan.reactive || isReactive(profile), fragile: !!profile.fragile }
+  const flags = { reactive: isReactive(profile), fragile: !!profile.fragile }
   const fresh = await buildRekodRoutine(userId, { ...plan, ...flags }, profile)
   // The plan remembers what the routine was built for (treatment, missing steps, week).
   const kept = { ...plan, ...flags, ...fresh.flags }
@@ -641,7 +685,7 @@ export const refreshRekodRoutine = async (userId, plan) => {
   const out = {}
   for (const type of ['morning', 'evening']) {
     const current = saved[type]
-    const merged = keepOwnProducts(fresh[type], current)
+    const merged = await keepOwnProducts(fresh[type], current, profile)
     const sig = list => JSON.stringify(list.map(x => [x.key, x.product_id, x.days, (x.issues || []).length, !!x.why]))
     if (sig(merged) !== sig(current)) {
       const res = await saveRoutine(userId, type, merged)
@@ -690,6 +734,7 @@ export const startRekod = async (userId, answers, givenProfile) => {
     goal: answers.goals?.[0] || answers.goal,
     goals: answers.goals?.length ? answers.goals : [answers.goal],
     sensitive: !!answers.sensitive || isReactive(profile),
+    sensitiveAnswer: !!answers.sensitive,
     reactive: isReactive(profile),
     experience: answers.experience,
     priority: answers.priority || null,
@@ -706,12 +751,14 @@ export const startRekod = async (userId, answers, givenProfile) => {
     baseline: answers.baseline || null,
   }
   // Her routine before Rekod, so she can go back to it at the end.
-  const { data: before } = await supabase.from('routines').select('type, steps').eq('user_id', userId).order('created_at', { ascending: false })
+  // Not read (offline): stop here rather than keep an empty "before" that would erase it later (audit 2026-12-02).
+  const { data: before, error: beforeError } = await supabase.from('routines').select('type, steps').eq('user_id', userId).order('created_at', { ascending: false })
+  if (beforeError) throw beforeError
   plan.previous = { morning: (before || []).find(r => r.type === 'morning')?.steps || [], evening: (before || []).find(r => r.type === 'evening')?.steps || [] }
   const routine = await buildRekodRoutine(userId, plan, profile)
   for (const type of ['morning', 'evening']) {
     // The products she changed in the preview, before joining.
-    routine[type] = keepOwnProducts(routine[type], answers.chosen?.[type])
+    routine[type] = await keepOwnProducts(routine[type], answers.chosen?.[type], profile)
     const res = await saveRoutine(userId, type, routine[type])
     if (!res.success) throw new Error(res.error)
   }
@@ -732,7 +779,7 @@ export const startMaintenance = async (userId, plan, profile, mode = 'gentle') =
   const routine = await buildRekodRoutine(userId, next, profile)
   const current = await currentRoutine(userId)
   for (const type of ['morning', 'evening']) {
-    routine[type] = keepOwnProducts(routine[type], current[type])
+    routine[type] = await keepOwnProducts(routine[type], current[type], profile || await loadProfile(userId).catch(() => null))
     const res = await saveRoutine(userId, type, routine[type])
     if (!res.success) throw new Error(res.error)
   }
@@ -748,7 +795,7 @@ export const isPurgingNow = async userId => purgeRunning(await loadState(userId,
 export const recordCheckIn = async (userId, plan, answer, profile) => {
   const next = applyCheckIn(plan, answer, new Date(), { hold: await isPurgingNow(userId) })
   const routine = await buildRekodRoutine(userId, next, profile)
-  routine.evening = keepOwnProducts(routine.evening, (await currentRoutine(userId)).evening)
+  routine.evening = await keepOwnProducts(routine.evening, (await currentRoutine(userId)).evening, profile || await loadProfile(userId).catch(() => null))
   const res = await saveRoutine(userId, 'evening', routine.evening)
   if (!res.success) throw new Error(res.error)
   Object.assign(next, routine.flags)
@@ -765,6 +812,8 @@ export const extendRekod = async (userId, plan, weeks = 4) => {
 
 // "Back to my routine before Rekod": puts it back exactly as it was, then leaves.
 export const restorePreviousRoutine = async (userId, plan) => {
+  // No saved "before" (an old plan): nothing to put back, never an empty routine.
+  if (!plan.previous) throw new Error('no_previous_routine')
   for (const type of ['morning', 'evening']) {
     const res = await saveRoutine(userId, type, plan.previous?.[type] || [])
     if (!res.success) throw new Error(res.error)
