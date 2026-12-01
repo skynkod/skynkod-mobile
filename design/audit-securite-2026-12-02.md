@@ -122,3 +122,5 @@ Deux relectures ont tourné en parallèle. J'ai vérifié moi-même, dans le cod
 - **10. Liens :** seuls les liens « https » s'ouvrent, ceux de Koda et ceux des propositions de produits. *(serveur à mettre en ligne, et app enregistrée)*
 - **12. Dekod :** le serveur lit la taille de la photo avant de l'ouvrir, et refuse d'ouvrir une image géante. *(serveur, à mettre en ligne)*
 - **11 et 13 :** pas encore faits. Ils demandent ton accord : supprimer l'ancien serveur, et changer les réglages de connexion.
+
+**Mis en ligne le 2 décembre, avec l'accord de Lita** (version 50 du serveur). Toutes les corrections du serveur sont actives : points 1, 2, 4, 8, 9, 10 et 12. Le serveur répond normalement.
