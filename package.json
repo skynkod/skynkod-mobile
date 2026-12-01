@@ -21,7 +21,7 @@
     "expo-in-app-purchases": "^14.5.0",
     "expo-linking": "~57.0.7",
     "expo-notifications": "^57.0.13",
-    "expo-router": "~57.0.15",
+    "expo-router": "~58.0.33",
     "expo-splash-screen": "~57.0.7",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.2",
