@@ -39,6 +39,8 @@ import SearchScreen from './screens/SearchScreen'
 import ProductScreen from './screens/ProductScreen'
 import IngredientScreen from './screens/IngredientScreen'
 import ArticleScreen from './screens/ArticleScreen'
+import SkinWeatherScreen from './screens/SkinWeatherScreen'
+import EnvironmentScreen from './screens/EnvironmentScreen'
 import RoutineBuilderScreen from './screens/RoutineBuilderScreen'
 import ProductPickerScreen from './screens/ProductPickerScreen'
 import PrivacyScreen from './screens/PrivacyScreen'
@@ -159,6 +161,8 @@ function AppTabs({ userId }) {
         { name: 'Product', component: ProductScreen },
         { name: 'Ingredient', component: IngredientScreen },
         { name: 'Article', component: ArticleScreen },
+        { name: 'SkinWeather', component: SkinWeatherScreen },
+        { name: 'Environment', component: EnvironmentScreen },
         { name: 'RoutineBuilder', component: RoutineBuilderScreen },
         { name: 'ProductPicker', component: ProductPickerScreen },
         { name: 'Privacy', component: PrivacyScreen },

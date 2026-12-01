@@ -205,4 +205,45 @@ export const BASICS = [
       { tip: 'Treating dark spots without daily sunscreen is like filling a bath with the plug out.' },
     ],
   },
+  // For the tip of the day on Home (Lita, 2026-12-02: tapping the tip opens its article).
+  {
+    id: 'water-and-skin',
+    section: 'basics',
+    title: 'Water and your skin',
+    subtitle: 'What drinking water does, and what it doesn’t.',
+    icon: 'water-outline',
+    minutes: 2,
+    blocks: [
+      { p: 'Being well hydrated helps your whole body, your skin included: when you drink too little, a tired, dull face shows it faster.' },
+      { p: 'But drinking more water won’t fix dry skin on its own. Dryness on the surface comes from a weak skin barrier and dry air, so it needs the right cream.' },
+      { list: ['Drink regularly through the day, more in the heat and when you exercise', 'Dehydrated skin (tight, dull, fine lines) loves a hydrating serum on damp skin', 'Then a moisturizer to keep that water in', 'Dry air, heating or the plane: a slightly richer cream'] },
+      { tip: 'Water from the inside, cream on the outside: your skin needs both.' },
+    ],
+  },
+  {
+    id: 'sleep-and-skin',
+    section: 'basics',
+    title: 'Sleep and your skin',
+    subtitle: 'Why a short night shows on your face.',
+    icon: 'bed-outline',
+    minutes: 2,
+    blocks: [
+      { p: 'Your skin repairs itself at night. After a short night it often looks duller, eyes are puffier, and skin that tends to break out or react can do so more easily.' },
+      { list: ['7 to 9 hours helps your skin repair', 'Screens off a little earlier for better sleep', 'Remove makeup and sunscreen before bed, always', 'Sleep on your back when you can, with your head slightly raised: fewer creases and less puffiness', 'Change your pillowcase once a week'] },
+      { tip: 'After a short night: something cold on your eyes, a big glass of water, and no new product that day.' },
+    ],
+  },
+  {
+    id: 'daily-habits',
+    section: 'basics',
+    title: 'Small habits, clearer skin',
+    subtitle: 'Hands, phone, pillowcase and spots.',
+    icon: 'hand-left-outline',
+    minutes: 2,
+    blocks: [
+      { p: 'Some breakouts come from what touches your face every day. A few small habits make a real difference.' },
+      { list: ['Hands off your face: fewer germs, fewer breakouts', 'Clean your phone screen: it touches your cheek all day', 'Change your pillowcase once a week', 'Keep hair products and your fringe off your forehead', 'Remove makeup and sunscreen before bed', 'Don’t pick at spots: they heal faster and leave fewer marks'] },
+      { tip: 'Breakouts always in the same place? Look at what touches that spot every day.' },
+    ],
+  },
 ]

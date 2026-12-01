@@ -28,6 +28,7 @@ import { getRekodPlan, NIGHTS, nightInfo, goalsTitle, weekOf, planWeeks, rekodKe
 import { getWeatherNow, getForecastWeather } from '../utils/skin-weather'
 import { getEnvironment } from '../utils/environment'
 import { buildForecast, personalSignals, rekodSignals, periodSignal } from '../utils/skin-forecast'
+import { tipArticle } from '../utils/tip-articles'
 import { readHealth, nextPeriod } from '../utils/apple-health'
 import { getSkinPatterns } from '../utils/journal-day'
 import SkinForecast from '../components/SkinForecast'
@@ -672,7 +673,7 @@ export default function TodayScreen({ navigation, route }) {
         </Pressable>
       ) : null),
     keyed('environment', environment && !envClosed ? (
-        <View style={[styles.recap, { ...glassCard(colors), borderColor: colors.border }]}>
+        <Pressable onPress={() => navigation.navigate('Environment', { environment })} style={[styles.recap, { ...glassCard(colors), borderColor: colors.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
             <FeatureIcon name={environment.kind === 'back' ? 'home-outline' : 'airplane-outline'} size={16} color={colors.primary} />
             <Text style={[styles.recapKicker, { color: colors.primary, flex: 1 }]}>{t('YOUR ENVIRONMENT CHANGED')}</Text>
@@ -693,7 +694,7 @@ export default function TodayScreen({ navigation, route }) {
               ) : null)}
             </>
           )}
-        </View>
+        </Pressable>
       ) : null),
     keyed('tip', recap ? (
         <Pressable onPress={() => navigation.navigate('Progress')} style={[styles.recap, { ...glassCard(colors), borderColor: colors.border }]}>
@@ -760,8 +761,11 @@ export default function TodayScreen({ navigation, route }) {
 
       {/* Today's skin weather, and one thing her journal or Rekod says */}
       <LabSection style={[styles.section, { color: colors.muted }]}>{t('Skin weather today')}</LabSection>
-      <SkinForecast forecast={forecast} now={weather} season={SEASONS[currentSeason(new Date(), coords?.latitude ?? null).id]}
-        signals={forecastSignals} onEnableLocation={enableLocation} />
+      {/* Tapping the skin weather opens its detailed page (Lita, 2026-12-02) */}
+      <Pressable onPress={() => navigation.navigate('SkinWeather')} accessibilityRole="button">
+        <SkinForecast forecast={forecast} now={weather} season={SEASONS[currentSeason(new Date(), coords?.latitude ?? null).id]}
+          signals={forecastSignals} onEnableLocation={enableLocation} />
+      </Pressable>
 
       {/* Check any product, right under the skin weather (Lita, 2026-10-25) */}
       <LabSection style={[styles.section, { color: colors.muted }]}>{t('Check a product')}</LabSection>
@@ -848,10 +852,11 @@ export default function TodayScreen({ navigation, route }) {
       {(() => {
         const tip = tipOfTheMoment({ period: afterSunrise && hour < 18 ? 'day' : 'evening', sleptHours: todayEntry?.sleep_hours ?? null, zones: profile?.acneWhere || [] })
         return (
-          <View style={[styles.tip, { backgroundColor: colors.primarySoft }]}>
+          <Pressable onPress={() => navigation.navigate('Article', { id: tipArticle(tip.text) })} style={[styles.tip, { backgroundColor: colors.primarySoft }]}>
             <FeatureIcon name={afterSunrise && hour < 18 ? 'water-outline' : 'bed-outline'} size={16} color={colors.primary} />
             <Text style={[GTYPE.caption, { color: colors.text, flex: 1, lineHeight: 18 }]}>{t(tip.text, tip.params)}</Text>
-          </View>
+            <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+          </Pressable>
         )
       })()}
 

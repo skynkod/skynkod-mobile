@@ -10,6 +10,7 @@ import frAccount from './i18n-fr/account'
 import frContent from './i18n-fr/content'
 import frExtra from './i18n-fr/extra'
 import frShared from './i18n-fr/shared'
+import frWeather from './i18n-fr/weather'
 
 // English and French (French switched on 2026-11-30: Lita needs it for version 1).
 export const SUPPORTED_LANGUAGES = ['en', 'fr']
@@ -121,7 +122,7 @@ const fr = {
 }
 
 // The French of each part of the app lives in its own file (translated 2026-11-30).
-const DICTIONARIES = { fr: { ...fr, ...frOnboarding, ...frDaily, ...frRekod, ...frAccount, ...frContent, ...frExtra, ...frShared } }
+const DICTIONARIES = { fr: { ...fr, ...frOnboarding, ...frDaily, ...frRekod, ...frAccount, ...frContent, ...frExtra, ...frWeather, ...frShared } }
 
 // Sentences built in code ("Contains shea butter, which you want to avoid") are
 // translated from their pattern ('Contains {x}, which you want to avoid'): each
