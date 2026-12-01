@@ -74,3 +74,14 @@ Rien n'a été modifié.
    - les bibliothèques vérifiées (point 3) ;
    - la police hébergée sur ton site (point 4).
 3. **Au lancement :** la protection anti-robots du formulaire (point 8).
+
+---
+
+## Fait le 2 décembre, avec Lita
+
+- **1. Always Use HTTPS :** activé. `http://` renvoie maintenant vers `https://`. Vérifié.
+- **5. TLS 1.2 minimum :** activé. TLS 1.0 et 1.1 sont refusés. Vérifié.
+- **6. DNSSEC :** activé dans Cloudflare, et le code (DS 2371, algorithme 13, digest SHA-256) est ajouté chez GoDaddy. Le registre « .com » le publie, et Google comme Cloudflare valident la signature (drapeau « ad »). Le site et les e-mails répondent normalement.
+- **Remarqué au passage :**
+  - la double vérification n'est pas activée sur le compte GoDaddy ;
+  - le prix de renouvellement affiché ($84,999/an) est à vérifier dans « Manage Subscription ».
