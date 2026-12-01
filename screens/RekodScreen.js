@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
 import Svg, { Circle } from 'react-native-svg'
 import { useAuth } from '../utils/AuthContext'
-import { canStepUp } from '../utils/rekod-schedule'
+import { canStepUp, freeToFinish, SKIPPED_HOLD, goalsOf } from '../utils/rekod-schedule'
 import { useT } from '../utils/LanguageContext'
 import { useSkinProfile } from '../utils/useSkinProfile'
 import { getEntriesBetween } from '../utils/journal-day'
@@ -16,7 +16,7 @@ import { getUserRoutines } from '../utils/routines-service'
 import { describeDays } from '../utils/routine-checks'
 import { logError } from '../utils/errorLogger'
 import { track } from '../utils/analytics'
-import { searchProducts, getMyProducts } from '../utils/catalog'
+import { searchProducts, getMyProducts, getProductsByIds, addToMyProducts } from '../utils/catalog'
 import { getUserProfile, updateUserProfile } from '../utils/supabase'
 import { SPACING, livePalette, liveStyles } from '../utils/theme'
 import { useTheme } from '../utils/ThemeContext'
@@ -24,7 +24,7 @@ import { getDekodResults, recentScan, goalsFromDekod, compareScans, checkInFromD
 import { KodaFace } from '../components/Koda'
 import { isIntroHidden } from '../components/PremiumSpace'
 import { usePremium } from '../components/PremiumLock'
-import { isPremiumUser, openPeriod } from '../utils/premium'
+import { rekodPremium, openPeriod, PAYWALL_STARTS } from '../utils/premium'
 import { getActivePlan } from '../utils/emergency-state'
 import { skinDay } from '../utils/skin-day'
 import { isReactiveState, stateLabel, currentSkinState, REACTIVE as REACTIVE_STATES } from '../utils/skin-state'
@@ -34,10 +34,10 @@ import { GTYPE, GFW, glassBubble, GlossyFill, PageBackdrop, glassCard, LabSectio
 import FeatureIcon from '../components/FeatureIcon'
 import {
   GOALS, NIGHTS, nightInfo, goalOf, goalsTitle, weekOf, weekPattern, checkInDue,
-  buildRekodRoutine, getRekodPlan, startRekod, recordCheckIn, leaveRekod, isReactive, patternFromRoutine, isPurgingNow,
+  buildRekodRoutine, getRekodPlan, startRekod, recordCheckIn, leaveRekod, pauseRekod, resumeRekod, isReactive, patternFromRoutine, isPurgingNow,
   findSafeAlternative, stepWithProduct, replaceRoutineStep, refreshRekodRoutine,
   decideStep, stepId, saveRekodPlan, projectRekod, programmeFinished, startMaintenance,
-  conflictWith, planWeeks, planWhy, extendRekod, restorePreviousRoutine, regularityOf, endAdvice, optionsForStep,
+  conflictWith, planWeeks, planWhy, extendRekod, restorePreviousRoutine, regularityOf, eveningsDone, endAdvice, optionsForStep,
   nightCounts, retinolChoice, RETINOID_RUNGS, retinoidRung, stepUpReady, applyStepUp, stepUpLater, treatmentOf,
 } from '../utils/rekod'
 
@@ -144,7 +144,8 @@ const Loading = ({ label }) => {
 }
 
 // Evidence badge shown on a routine step (see docs/rekod/regles-rekod.html).
-const PROVEN = ['SPF 50', 'Retinol', 'Exfoliate', 'Azelaic acid']
+// Hidden until a dermatologist has reviewed the rules (Lita, 2026-12-02).
+const PROVEN = []
 
 export default function RekodScreen({ navigation }) {
   useTheme() // redraws in the colours of the mode on screen
@@ -153,9 +154,11 @@ export default function RekodScreen({ navigation }) {
   const colors = C
   const { user } = useAuth()
   // The explanation and the quiz are free; her personal routine and plan are Premium.
-  const premium = usePremium()
+  const premiumNow = usePremium()
   const profile = useSkinProfile(user?.id)
   const [plan, setPlan] = useState(undefined)
+  // A programme begun during the free period stays Premium to its end (Lita, 2026-12-02).
+  const premium = premiumNow === false && plan && freeToFinish(plan, PAYWALL_STARTS) ? true : premiumNow
   // A network error never looks like "no Rekod yet" (audit 2026-11-30): it would offer the quiz and restart her plan.
   const [loadFailed, setLoadFailed] = useState(false)
   const [routine, setRoutine] = useState(null)
@@ -166,6 +169,11 @@ export default function RekodScreen({ navigation }) {
   const [own, setOwn] = useState(null) // { period, index } while choosing her own product
   const [sheet, setSheet] = useState(null) // { period, idx }: a step's details
   const [checkOpen, setCheckOpen] = useState(false)
+  // Her evenings this week, read when the review opens: "All good" says honestly if the pace stays (Lita, 2026-12-02).
+  const [skippedWeek, setSkippedWeek] = useState(false)
+  React.useEffect(() => {
+    if (checkOpen && user?.id && plan) eveningsDone(user.id, plan).then(n => setSkippedWeek(SKIPPED_HOLD(n))).catch(() => setSkippedWeek(false))
+  }, [checkOpen])
   const [scans, setScans] = useState([]) // Dekod scans, newest first
   const [reactDays, setReactDays] = useState(0) // days with a reaction in her journal this week
   const [fullOpen, setFullOpen] = useState(false) // the whole programme, week by week
@@ -173,6 +181,7 @@ export default function RekodScreen({ navigation }) {
   const [olderDay0, setOlderDay0] = useState(null) // an older Dekod scan she chose as Day 0
   // End of the programme: her answer to "Do you see a difference?", and how regular she was.
   const [endAnswer, setEndAnswer] = useState(null)
+  const [endResults, setEndResults] = useState({}) // the end quiz: goal → better | little | same | worse
   const [regularity, setRegularity] = useState(null)
   React.useEffect(() => {
     if (!user?.id || !plan || !programmeFinished(plan)) return
@@ -221,6 +230,53 @@ export default function RekodScreen({ navigation }) {
       await logError('Rekod_alternative', error)
       Alert.alert(t('Something went wrong'), t('Please try again.'))
     }
+  }
+
+  // "My product is finished" (Lita, 2026-12-02): the same one again, or another one
+  // just as safe for her skin; either way it goes into her To buy list.
+  const productFinished = (period, index) => {
+    const step = currentStep(period, index)
+    if (!step?.product_id) return
+    const added = () => Alert.alert(t('Added to your To buy list'), t('Until it arrives, skip this step: the rest of your routine goes on as usual.'))
+    const same = async () => {
+      try {
+        const [product] = await getProductsByIds([step.product_id])
+        await addToMyProducts(user.id, product, 'to_buy')
+        track('rekod_finished', { choice: 'same' })
+        added()
+      } catch (error) {
+        await logError('Rekod_finished', error)
+        Alert.alert(t('Something went wrong'), t('Please try again.'))
+      }
+    }
+    const other = async () => {
+      try {
+        const alt = await findSafeAlternative(user.id, step)
+        if (!alt) return Alert.alert(t('No 100% safe alternative yet'), t('Buy the same one again: it suits your skin.'), [{ text: t('Cancel'), style: 'cancel' }, { text: t('The same again'), onPress: same }])
+        Alert.alert(t('100% safe alternative found'), `${alt.product.brand} ${alt.product.name}`, [
+          { text: t('Cancel'), style: 'cancel' },
+          { text: t('Use it'), onPress: async () => {
+            try {
+              await applyStep(period, index, await stepWithProduct(user.id, step, alt.product))
+              await addToMyProducts(user.id, alt.product, 'to_buy')
+              track('rekod_finished', { choice: 'other' })
+              added()
+            } catch (error) {
+              await logError('Rekod_finished', error)
+              Alert.alert(t('Something went wrong'), t('Please try again.'))
+            }
+          } },
+        ])
+      } catch (error) {
+        await logError('Rekod_finished', error)
+        Alert.alert(t('Something went wrong'), t('Please try again.'))
+      }
+    }
+    Alert.alert(t('Your product is finished?'), t('Buy the same one again, or take another one just as safe for your skin. It goes into your To buy list.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('The same again'), onPress: same },
+      { text: t('Another safe one'), onPress: other },
+    ])
   }
 
   // A flagged step: keep it (and patch test) or take it out of the routine.
@@ -335,7 +391,7 @@ export default function RekodScreen({ navigation }) {
         setRoutine({ morning: latest('morning'), evening: latest('evening') })
         // Then bring it up to date with the latest safety rules and catalogue
         // (Premium: without it, her routine stays as it is; health changes rebuild it anyway).
-        if (await isPremiumUser(user.id).catch(() => false)) refreshRekodRoutine(user.id, p).then(setRoutine).catch(error => logError('Rekod_refresh', error, {}, 'warn'))
+        if (await rekodPremium(user.id, p).catch(() => false)) refreshRekodRoutine(user.id, p).then(setRoutine).catch(error => logError('Rekod_refresh', error, {}, 'warn'))
       }
     } catch (error) {
       await logError('Rekod_load', error, {}, 'warn')
@@ -486,9 +542,45 @@ export default function RekodScreen({ navigation }) {
     setPlan(null)
     after()
   }
-  const leave = () => Alert.alert(t('Leave your Rekod?'), t('Your current routine stays as it is. You can start a new Rekod anytime.'), [
+  // Pause and resume (Lita, 2026-12-02).
+  const pauseOrResume = async (fn, event) => {
+    setBusy(true)
+    try {
+      const res = await fn(user.id, plan)
+      setPlan(res.plan)
+      setRoutine(res.routine)
+      syncSmartReminders(user.id)
+      track(event)
+    } catch (error) {
+      await logError('Rekod_pause', error)
+      Alert.alert(t('Something went wrong'), t('Please try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const pause = () => Alert.alert(t('Pause your Rekod?'), t('Holidays, illness, a break: your programme waits for you. Meanwhile your routine keeps the essentials, with no strong active.'), [
     { text: t('Cancel'), style: 'cancel' },
-    { text: t('Leave'), style: 'destructive', onPress: () => leaveThen(() => setStep('intro')) },
+    { text: t('Pause'), onPress: () => pauseOrResume(pauseRekod, 'rekod_pause') },
+  ])
+  const resume = () => pauseOrResume(resumeRekod, 'rekod_resume')
+  // Leaving offers a pause, and her routine from before Rekod (Lita, 2026-12-02).
+  const backToBeforeAndLeave = async () => {
+    try {
+      await restorePreviousRoutine(user.id, plan)
+    } catch (error) {
+      await logError('Rekod_leave_previous', error)
+      Alert.alert(t('Something went wrong'), t('Your Rekod could not be stopped. Check your connection and try again.'))
+      return
+    }
+    syncSmartReminders(user.id)
+    setPlan(null)
+    setStep('intro')
+  }
+  const leave = () => Alert.alert(t('Leave your Rekod?'), t('Your programme, your Day 0 and your progress will be deleted. Need a break? You can pause instead.'), [
+    { text: t('Cancel'), style: 'cancel' },
+    ...(plan?.pausedAt ? [] : [{ text: t('Pause instead'), onPress: () => pauseOrResume(pauseRekod, 'rekod_pause') }]),
+    ...(plan?.previous ? [{ text: t('Back to my routine before Rekod'), style: 'destructive', onPress: backToBeforeAndLeave }] : []),
+    { text: plan?.previous ? t('Leave, keep this routine') : t('Leave'), style: 'destructive', onPress: () => leaveThen(() => setStep('intro')) },
   ])
 
   if (plan === undefined && loadFailed) return (
@@ -567,14 +659,33 @@ export default function RekodScreen({ navigation }) {
             {regularity !== null ? (
               <Text style={[GTYPE.caption, { color: C.muted, marginTop: SPACING.md }]}>{t('You did your routine on {n}% of the days.', { n: Math.round(regularity * 100) })}</Text>
             ) : null}
-            <Text style={[styles.question, { color: C.text, marginTop: SPACING.xl, fontSize: 24, lineHeight: 30 }]}>{t('Do you see a difference?')}</Text>
-            <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
-              {[['yes', 'Yes, clearly'], ['little', 'A little'], ['no', 'Not really']].map(([v, label]) => (
-                <Pressable key={v} onPress={() => { tap(); setEndAnswer(v); track('rekod_end_answer', { answer: v }) }} style={({ pressed }) => [styles.option, { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-                  <Text style={[GTYPE.bodyStrong, { color: C.text, fontSize: 16 }]}>{t(label)}</Text>
-                </Pressable>
-              ))}
-            </View>
+            {/* The results quiz (Lita, 2026-12-02): she tells us, goal by goal, what changed */}
+            <Text style={[styles.question, { color: C.text, marginTop: SPACING.xl, fontSize: 24, lineHeight: 30 }]}>{t('Your results')}</Text>
+            <Text style={[GTYPE.body, { color: C.muted, marginTop: 4 }]}>{t('Since your Day 0, for each goal:')}</Text>
+            {goalsOf(plan).map(g => (
+              <View key={g} style={[styles.card, { ...glassCard(C) }]}>
+                <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t(GOAL_SIGN[g] || goalOf(g).title)}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.sm }}>
+                  {RESULT_CHOICES.map(([v, label]) => {
+                    const on = endResults[g] === v
+                    return (
+                      <Pressable key={v} onPress={() => { tap(); setEndResults(r => ({ ...r, [g]: v })) }} accessibilityRole="button" accessibilityState={{ selected: on }}
+                        style={[styles.chip, { borderColor: on ? C.primary : C.border, backgroundColor: on ? C.primarySoft : C.card }]}>
+                        <Text style={[GTYPE.caption, { color: on ? C.primary : C.text, ...GFW(on ? '700' : '500') }]}>{t(label)}</Text>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              </View>
+            ))}
+            <RButton title="See what comes next" disabled={goalsOf(plan).some(g => !endResults[g])} style={{ marginTop: SPACING.lg }} onPress={() => {
+              tap()
+              const answer = endAnswerFrom(goalsOf(plan).map(g => endResults[g]))
+              setEndAnswer(answer)
+              track('rekod_end_answer', { answer })
+              // Kept with her programme, for her progress and the next one.
+              saveRekodPlan(user.id, { ...plan, endResults }).catch(error => logError('Rekod_endResults', error, {}, 'warn'))
+            }} />
           </>
         ) : (
           <>
@@ -744,7 +855,7 @@ export default function RekodScreen({ navigation }) {
         })() : null}
 
         {/* The next step on the retinoid ladder: 8 good weeks at her top pace (Lita, 2026-11-10) */}
-        {premium !== false && stepUpReady(plan) ? (() => {
+        {premium !== false && !plan.pausedAt && stepUpReady(plan) ? (() => {
           const next = retinoidRung(plan) + 1
           const derm = next === RETINOID_RUNGS.length - 1
           return (
@@ -766,7 +877,14 @@ export default function RekodScreen({ navigation }) {
           )
         })() : null}
 
-        {premium === false ? (
+        {plan.pausedAt ? (
+          // Paused (Lita, 2026-12-02): the programme waits, the routine keeps the essentials.
+          <View style={[styles.card, { ...glassCard(C) }]}>
+            <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Your Rekod is paused')}</Text>
+            <Text style={[GTYPE.caption, { color: C.muted, marginTop: 4, lineHeight: 18 }]}>{t('Your routine keeps the essentials: cleanser, cream and sunscreen, no strong active. Your programme picks up where it stopped.')}</Text>
+            <RButton small title="Resume my Rekod" onPress={resume} loading={busy} style={{ marginTop: SPACING.md }} />
+          </View>
+        ) : premium === false ? (
           // Without Premium she keeps her routine as it is today; it no longer adapts.
           <Pressable onPress={() => { tap(); navigation.navigate('Premium') }} style={[styles.card, { backgroundColor: C.card, borderColor: C.primary, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center' }]}>
             <Ionicons name="lock-closed-outline" size={20} color={C.primary} />
@@ -826,11 +944,19 @@ export default function RekodScreen({ navigation }) {
           )
         })()}
 
-        <Pressable onPress={leave} hitSlop={10} style={{ alignSelf: 'center', marginTop: SPACING.xl }}>
-          <Text style={[GTYPE.caption, { color: C.muted, ...GFW('600') }]}>{t('Leave my Rekod')}</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACING.xl, marginTop: SPACING.xl }}>
+          {plan.pausedAt ? null : (
+            <Pressable onPress={pause} hitSlop={10} accessibilityRole="button">
+              <Text style={[GTYPE.caption, { color: C.muted, ...GFW('600') }]}>{t('Pause my Rekod')}</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={leave} hitSlop={10} accessibilityRole="button">
+            <Text style={[GTYPE.caption, { color: C.muted, ...GFW('600') }]}>{t('Leave my Rekod')}</Text>
+          </Pressable>
+        </View>
 
         <StepSheet step={sheet && routine?.[sheet.period]?.[sheet.idx]} onClose={() => setSheet(null)} navigation={navigation}
+          onFinished={() => { const s2 = sheet; setSheet(null); setTimeout(() => productFinished(s2.period, s2.idx), 400) }}
           onKeep={() => decide(sheet.period, sheet.idx, 'keep')} onRemove={() => decide(sheet.period, sheet.idx, 'remove')}
           onOwn={() => { const s2 = sheet; setSheet(null); setTimeout(() => setOwn({ period: s2.period, index: s2.idx }), 400) }}
           userId={user?.id} onPick={product => { const s2 = sheet; setSheet(null); chooseOption(s2.period, s2.idx, product) }} />
@@ -859,7 +985,7 @@ export default function RekodScreen({ navigation }) {
                   <Text style={[GTYPE.caption, { color: C.primary, marginTop: SPACING.md }]}>{fromJournal === suggested && fromDekod !== suggested ? t('Your journal this week suggests the highlighted answer.') : t('Your latest Dekod suggests the highlighted answer.')}</Text>
                 ) : null}
                 <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
-                  {[['good', 'All good', purging ? 'Same level while your skin purges' : canStepUp(plan) ? 'Next week, a little more' : 'We keep this pace'], ['little', 'A little', 'We stay at this level'], ['lot', 'A lot', 'We slow down and let your skin rest']].map(([v, l, h]) => (
+                  {[['good', 'All good', purging ? 'Same level while your skin purges' : !canStepUp(plan) ? 'We keep this pace' : skippedWeek ? 'Same pace: more than half of your evenings were skipped this week. No worries, we go on gently.' : 'Next week, a little more'], ['little', 'A little', 'We stay at this level'], ['lot', 'A lot', 'We slow down and let your skin rest']].map(([v, l, h]) => (
                     <Pressable key={v} disabled={busy} onPress={async () => { tap(); await checkIn(v); setCheckOpen(false) }} style={({ pressed }) => [styles.option, { backgroundColor: C.card, borderColor: suggested === v ? C.primary : C.border, borderWidth: suggested === v ? 2 : 1, opacity: pressed ? 0.8 : 1 }]}>
                       {/* The highlight and the line above say where the suggestion comes from: no "· Dekod" glued to the answer (audit 2026-12-02) */}
                       <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t(l)}</Text>
@@ -882,7 +1008,7 @@ export default function RekodScreen({ navigation }) {
       <Shell navigation={navigation} footer={<RButton title="Start the free quiz" onPress={() => { tap(); setStep('goals') }} />}>
         <View style={[styles.pill, { backgroundColor: C.primarySoft, marginTop: SPACING.md }]}>
           <Ionicons name="diamond" size={11} color={C.plum} />
-          <Text style={[GTYPE.caption, { color: C.plum, ...GFW('700') }]}>{premium ? t('Included in your Premium') : t('Premium · free quiz')}</Text>
+          <Text style={[GTYPE.caption, { color: C.plum, ...GFW('700') }]}>{/* During the free period, one message only (Lita, 2026-12-02) */}{openPeriod() ? `Premium · ${t('free until Feb 17')}` : premium ? t('Included in your Premium') : t('Premium · free quiz')}</Text>
         </View>
         <Text style={[styles.title, { color: C.text, marginTop: SPACING.md }]}>{t('A skincare plan made for your skin')}</Text>
         <Text style={[GTYPE.body, { color: C.textSecondary, marginTop: SPACING.sm, lineHeight: 22 }]}>{t('Answer a few quick questions and see your plan before you decide.')}</Text>
@@ -1014,12 +1140,13 @@ export default function RekodScreen({ navigation }) {
           </View>
         ) : null}
 
-        <LabSection style={[styles.section, { color: C.muted }]}>{t('WHAT TO EXPECT')}</LabSection>
+        {/* The programme, step by step: no promised result (Lita, 2026-12-02) */}
+        <LabSection style={[styles.section, { color: C.muted }]}>{t('YOUR PROGRAMME')}</LabSection>
         {[
           [t('Weeks 1 and 2'), t('Your skin gets used to the routine. Gentle, no rush.')],
           activesFrom && activesFrom < total ? [t('From week {n}', { n: activesFrom }), t('Your actives increase step by step, only if your skin is fine.')] : null,
-          [t(goalOf(longest).results.replace(/^First change /, 'First change: ')), t('Most people notice it around then. Every skin is different.')],
-          [t('Week {n}', { n: total }), t(GOAL_END[longest] || 'Your result')],
+          [t('Every week'), t('Your Rekod review: tell us how your skin feels, and your programme adapts.')],
+          [t('Week {n}', { n: total }), t('Your results quiz: you tell us what changed for each goal, and we choose what comes next together.')],
         ].filter(Boolean).map(([when, what], i, arr) => (
           <View key={when} style={{ flexDirection: 'row', gap: SPACING.md }}>
             <View style={{ alignItems: 'center' }}>
@@ -1124,7 +1251,11 @@ const precautionOf = plan => (!plan ? null
   : null)
 // The treatment night's true name (Rekod audit 2026-10-25).
 const TREATMENT_LABEL = { retinol: 'Retinol night', azelaic: 'Azelaic acid night', gentle: 'Gentle treatment night' }
-const GOAL_END = { clear: 'Clearer skin, fewer breakouts', antiaging: 'Smoother skin, softer fine lines', spots: 'Visibly faded spots, a more even tone', glow: 'Brighter, smoother skin', pores: 'Less visible pores, less shine', calm: 'Calmer, more comfortable skin', hydration: 'Comfortable, hydrated skin' }
+// The end quiz (Lita, 2026-12-02): what each goal is about, and her answers.
+const GOAL_SIGN = { clear: 'Your breakouts', antiaging: 'Your fine lines', spots: 'Your dark spots', glow: 'Your skin’s radiance', pores: 'Your pores and shine', calm: 'Your redness and reactions', hydration: 'Your dryness and tightness' }
+const RESULT_CHOICES = [['better', 'Better'], ['little', 'A little better'], ['same', 'The same'], ['worse', 'Worse']]
+// Something worse: see a dermatologist; all better: "yes"; something better: "a little"; nothing: "not really".
+const endAnswerFrom = list => (list.includes('worse') ? 'worse' : list.every(v => v === 'better') ? 'yes' : list.some(v => v === 'better' || v === 'little') ? 'little' : 'no')
 const GOAL_ICONS = { clear: 'water-outline', antiaging: 'hourglass-outline', spots: 'contrast-outline', glow: 'sunny-outline', pores: 'grid-outline', calm: 'leaf-outline', hydration: 'rainy-outline' }
 const STEP_ICONS = { cleanser: 'water-outline', serum: 'eyedrop-outline', moisturizer: 'leaf-outline', sunscreen: 'sunny-outline', exfoliant: 'refresh-outline', treatment: 'moon-outline', eye: 'eye-outline', lips: 'happy-outline', lipscrub: 'refresh-outline', lipmask: 'moon-outline' }
 
@@ -1296,7 +1427,7 @@ function BottomSheetModal({ visible, onClose, children }) {
 }
 
 // A step's details: why, key ingredients, safety, the product page.
-function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPick, userId }) {
+function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPick, onFinished, userId }) {
   const t = useT()
   // Other 100% safe products for this step, to choose from.
   const [options, setOptions] = useState(null)
@@ -1381,6 +1512,11 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
             </View>
           ) : null}
           <RButton outline title="Use my own product" onPress={onOwn} />
+          {onFinished && s.product_id ? (
+            <Pressable onPress={onFinished} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: SPACING.md }}>
+              <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700') }]}>{t('My product is finished')}</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       ) : null}
     </BottomSheetModal>
@@ -1404,6 +1540,7 @@ const styles = liveStyles(() => StyleSheet.create({
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.border, marginBottom: SPACING.lg },
   bestBox: { borderRadius: 16, padding: SPACING.md, gap: 6 },
   sheetTitle: { ...GFW('700'), letterSpacing: -0.4, fontSize: 24, lineHeight: 30 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm },
   scroll: { paddingHorizontal: SPACING.xl, paddingBottom: SPACING.xxxl },
   footer: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.md, paddingBottom: SPACING.md },

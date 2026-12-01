@@ -38,6 +38,14 @@ export const planWeeks = (plan) => {
 // goal or comes with hydration only: neither ever needs retinol or acids, audit 2026-12-02).
 const GENTLE_GOALS = ['calm', 'hydration']
 export const calmPhase = (plan, now = new Date()) => goalsOf(plan).includes('calm') && (goalsOf(plan).every(g => GENTLE_GOALS.includes(g)) || weekOf(plan, now) < 5)
+// A programme started while everything is free runs to its planned end free,
+// even past the paywall date (Lita, 2026-12-02). Extensions asked for later don't count.
+export const freeToFinish = (plan, paywallStarts, now = new Date()) => {
+  const start = Date.parse(plan?.startedAt || '')
+  if (!start || start >= Date.parse(paywallStarts)) return false
+  const weeks = planWeeks(plan) - (plan.extraWeeks || 0)
+  return now.getTime() < start + weeks * 7 * 864e5
+}
 // Why the plan lasts this long, from the goal that sets the length.
 export const planWhy = plan => goalOf(goalsOf(plan).reduce((a, g) => (goalOf(g).weeks > goalOf(a).weeks ? g : a), goalsOf(plan)[0])).why
 
@@ -94,6 +102,8 @@ const TARGET = { none: 2, some: 2, used: 3 }
 
 // The counts for a plan's current level, adapted to the goal and the skin.
 const baseCounts = (plan) => {
+  // Paused (holidays, illness; Lita, 2026-12-02): gentle evenings only, no strong active.
+  if (plan.pausedAt) return { ex: 0, ret: 0, rep: 0, reset: 7 }
   const top = plan.experience === 'used' && plan.level >= 3
   let c = { ...(top && plan.priority && PRIORITY[plan.priority] ? PRIORITY[plan.priority] : LEVELS[Math.min(plan.level, 3)]) }
   if (plan.sensitive) {
@@ -323,10 +333,31 @@ export const tonightNight = (plan, date = new Date()) => weekPattern(plan)[JS_DA
 
 // ---------- Weeks and check-ins ----------
 
-export const weekOf = (plan, now = new Date()) =>
-  Math.max(1, Math.floor((now - new Date(plan.startedAt)) / (7 * 86400000)) + 1)
+// A paused programme stays on the week it was paused in.
+export const weekOf = (plan, now = new Date()) => {
+  const at = plan.pausedAt && new Date(plan.pausedAt) < now ? new Date(plan.pausedAt) : now
+  return Math.max(1, Math.floor((at - new Date(plan.startedAt)) / (7 * 86400000)) + 1)
+}
+
+// Pause and resume (Lita, 2026-12-02). Resuming moves every date by the length of
+// the pause, so the programme picks up exactly where it stopped.
+export const pausePlan = (plan, now = new Date()) => ({ ...plan, pausedAt: now.toISOString() })
+export const resumePlan = (plan, now = new Date()) => {
+  if (!plan.pausedAt) return plan
+  const gap = Math.max(0, now - new Date(plan.pausedAt))
+  const later = iso => (iso ? new Date(new Date(iso).getTime() + gap).toISOString() : iso)
+  return {
+    ...plan,
+    pausedAt: null,
+    startedAt: later(plan.startedAt),
+    maintenanceSince: later(plan.maintenanceSince),
+    restUntil: later(plan.restUntil),
+    checkins: (plan.checkins || []).map(c => ({ ...c, at: later(c.at) })),
+  }
+}
 
 export const checkInDue = (plan, now = new Date()) => {
+  if (plan.pausedAt) return false
   const last = plan.checkins?.[plan.checkins.length - 1]
   // After the programme: a short check every 4 weeks.
   if (plan.maintenance) return now - new Date(Math.max(new Date(plan.maintenanceSince || plan.startedAt), last ? new Date(last.at) : 0)) >= 28 * 86400000
@@ -341,13 +372,17 @@ export const checkInDue = (plan, now = new Date()) => {
 // Whether "All good" can still add a little: not in maintenance, nor at her top level (audit 2026-12-02).
 export const canStepUp = plan => !plan.maintenance && plan.level < (TARGET[plan.experience] ?? 2)
 
-export const applyCheckIn = (plan, answer, now = new Date(), { hold = false } = {}) => {
+// More than half of the last 7 evenings skipped: "All good" keeps the pace (Lita, 2026-12-02).
+export const SKIPPED_HOLD = done => done != null && done < 4
+
+export const applyCheckIn = (plan, answer, now = new Date(), { hold = false, eveningsDone = null } = {}) => {
+  const skipped = SKIPPED_HOLD(eveningsDone)
   const week = weekOf(plan, now)
   const since = plan.levelSince ?? 1
   let level = plan.level
   let levelSince = since
   // In maintenance the pace stays: "all good" never adds strong nights (audit 3).
-  if (answer === 'good' && !hold && !plan.maintenance && week - since >= 2) { level = Math.min(level + 1, TARGET[plan.experience] ?? 2); if (level !== plan.level) levelSince = week }
+  if (answer === 'good' && !hold && !skipped && !plan.maintenance && week - since >= 2) { level = Math.min(level + 1, TARGET[plan.experience] ?? 2); if (level !== plan.level) levelSince = week }
   if (answer === 'lot') { level = Math.max(level - 1, 0); levelSince = week }
   return {
     ...plan,

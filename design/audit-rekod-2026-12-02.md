@@ -57,3 +57,15 @@ Trois relectures en parallèle (la logique qui construit le programme, l'écran,
 1. Les points 1 à 4 (sécurité de la peau) et 5 à 8 (données) : je peux les corriger tout de suite.
 2. Les points 9 à 18 (affichage).
 3. Les points 19 à 27 : ils demandent ta décision.
+
+## Tes décisions (points 19 à 27)
+
+- **19. Paywall** : un programme commencé avant le 17 février va jusqu'au bout gratuitement.
+- **20. Pause** : ajouter « Mettre en pause » (vacances, maladie). En quittant, proposer « Revenir à ma routine d'avant Rekod ».
+- **21. Résultats** : pas de promesse ni d'« espoir », on parle du plan (« Semaine 12 : ton bilan »). À la fin du programme, un quiz demande à la personne ses résultats.
+- **22. Badges « Prouvé »** : cachés jusqu'à la relecture par un dermatologue.
+- **23. Patch test** : partout « sur la mâchoire, 3 à 5 jours ».
+- **24. Noms** : « Rekod » pour le nom, « programme » dans les phrases. « Plan » est réservé au plan SOS de 7 jours.
+- **25. Soirs sautés** : plus de la moitié des soirs sautés, le rythme n'augmente pas, avec une phrase douce qui explique pourquoi. **Produit fini** : un bouton « Mon produit est fini » dans la fiche de l'étape. Il propose de racheter le même produit ou un autre aussi sûr, et l'ajoute à « À acheter ».
+- **26. Trop chargé** : je propose une version plus légère de chaque écran, tu valides avant que je construise. Rien n'est supprimé sans ton accord.
+- **27. Premium** : jusqu'au 17 février, seulement « Premium offert jusqu'au 17 fév. ».

@@ -18,11 +18,13 @@ import { textureFor, planPrecautions, morningCleanse, isThermal, isRich } from '
 import { sunscreenOk, tintTip, TINT_TIP } from './sunscreen'
 import { loadState } from './cloud-state'
 import { purgeRunning } from './purge-core'
+import { skinDay } from './skin-day'
 import {
   GOALS, INCOMPATIBLE, conflictWith, goalOf, goalsTitle, goalsOf,
   planWeeks, calmPhase, planWhy, NIGHTS, treatmentOf, nightInfo,
   rekodKey, START, isReactive, nightCounts, resting, weekPattern,
   JS_DAY, tonightNight, weekOf, checkInDue, applyCheckIn, projectRekod, introWeeks, retinoidRung,
+  pausePlan, resumePlan,
 } from './rekod-schedule'
 export {
   GOALS, INCOMPATIBLE, conflictWith, goalOf, goalsTitle, planWeeks,
@@ -791,15 +793,45 @@ export const startMaintenance = async (userId, plan, profile, mode = 'gentle') =
 // A purge being followed (purge-core.js): Rekod keeps its level meanwhile.
 export const isPurgingNow = async userId => purgeRunning(await loadState(userId, 'purge_checks', {}).catch(() => ({})))
 
+// How many of the last 7 evenings she ticked (not counting tonight), since her
+// Rekod began. null when it can't be read: then nothing is held back.
+export const eveningsDone = async (userId, plan, now = new Date()) => {
+  const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const today = skinDay(now)
+  const from = new Date(today); from.setDate(from.getDate() - 7)
+  const start = new Date(plan.startedAt)
+  const since = start > from ? start : from
+  const { data, error } = await supabase.from('routine_completions').select('date').eq('user_id', userId).eq('routine_type', 'evening').gte('date', day(since)).lt('date', day(today))
+  if (error) return null
+  const done = new Set((data || []).map(r => r.date)).size
+  // A Rekod younger than a week: the evenings she missed count, not the ones before it began.
+  const evenings = Math.round((today - since) / 86400000)
+  return evenings >= 7 ? done : done + (7 - evenings)
+}
+
 // After a weekly check-in: new level, new evening days.
 export const recordCheckIn = async (userId, plan, answer, profile) => {
-  const next = applyCheckIn(plan, answer, new Date(), { hold: await isPurgingNow(userId) })
+  const next = applyCheckIn(plan, answer, new Date(), { hold: await isPurgingNow(userId), eveningsDone: answer === 'good' ? await eveningsDone(userId, plan) : null })
   const routine = await buildRekodRoutine(userId, next, profile)
   routine.evening = await keepOwnProducts(routine.evening, (await currentRoutine(userId)).evening, profile || await loadProfile(userId).catch(() => null))
   const res = await saveRoutine(userId, 'evening', routine.evening)
   if (!res.success) throw new Error(res.error)
   Object.assign(next, routine.flags)
   await saveRekodPlan(userId, next)
+  return { plan: next, routine }
+}
+
+// Pause and resume (Lita, 2026-12-02): the routine keeps the essentials while paused.
+export const pauseRekod = async (userId, plan) => {
+  const next = pausePlan(plan)
+  await saveRekodPlan(userId, next)
+  const routine = await refreshRekodRoutine(userId, next)
+  return { plan: next, routine }
+}
+export const resumeRekod = async (userId, plan) => {
+  const next = resumePlan(plan)
+  await saveRekodPlan(userId, next)
+  const routine = await refreshRekodRoutine(userId, next)
   return { plan: next, routine }
 }
 
@@ -834,6 +866,8 @@ export const regularityOf = async (userId, plan, now = new Date()) => {
 export const endAdvice = (plan, answer, regularity) => {
   const gentleGoals = goalsOf(plan).every(g => g === 'calm' || g === 'hydration')
   if (answer === 'yes') return { choice: gentleGoals ? 'asis' : 'gentle', why: gentleGoals ? 'Your routine has no strong actives: you can keep it as it is for the long term.' : 'To keep your results, dermatologists advise going on with your actives, a little less often: without them, breakouts and spots tend to come back.' }
+  // Something got worse (end quiz, Lita 2026-12-02): a dermatologist first, never more of the same.
+  if (answer === 'worse') return { choice: 'newgoal', why: 'Something got worse during your programme. Show your skin to a dermatologist before going on: they can find the cause and adjust your care. Skynkod is not a doctor.' }
   if (answer === 'little') return { choice: 'extend', why: 'That’s normal: many skins need longer, especially for dark spots and fine lines (often 3 to 6 months). 4 more weeks at the same pace, then a new check.' }
   if (regularity < 0.6) return { choice: 'extend', why: `You did your routine on ${Math.round(regularity * 100)}% of the days. Actives need regular use: 4 more weeks, as regularly as you can, should make a difference.` }
   // Acne still there after 12 regular weeks (Lita, 2026-10-27): the food trial, offered once, never imposed

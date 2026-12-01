@@ -215,12 +215,16 @@ export const syncSmartReminders = async (userId) => {
     // Rekod: Premium follows the plan week by week; without Premium the routine
     // is frozen, so the nights come from the saved routine (like Home).
     const evening = (routines?.success ? routines.data : [])?.find(r => r.type === 'evening')?.steps || []
-    const frozen = rekod && !premium ? patternFromRoutine(evening) : null
+    // A programme begun during the free period keeps adapting to its end (Lita, 2026-12-02).
+    const { freeToFinish } = await import('./rekod-schedule')
+    const { PAYWALL_STARTS } = await import('./premium')
+    const rekodOn = premium || (rekod && freeToFinish(rekod, PAYWALL_STARTS))
+    const frozen = rekod && !rekodOn ? patternFromRoutine(evening) : null
     const MON_FIRST = [1, 2, 3, 4, 5, 6, 0]
     const rekodNight = date => (frozen ? frozen[MON_FIRST.indexOf(date.getDay())] : nightOnDate(rekod, date, now))
     // The Rekod review: weekly on her start weekday; every 4 weeks in maintenance.
     const reviewDue = date => {
-      if (!rekod || !premium) return false
+      if (!rekod || !rekodOn) return false
       if (rekod.maintenance) {
         const last = rekod.checkins?.[rekod.checkins.length - 1]
         const from = Math.max(new Date(rekod.maintenanceSince || rekod.startedAt).getTime(), last ? new Date(last.at).getTime() : 0)

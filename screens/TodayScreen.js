@@ -35,7 +35,7 @@ import SkinForecast from '../components/SkinForecast'
 import PurgeCard, { usePurgeCard } from '../components/PurgeCard'
 import { PatchTestCard, usePatchTestDue } from '../components/PatchTest'
 import { usePremium } from '../components/PremiumLock'
-import { isPremiumUser } from '../utils/premium'
+import { rekodPremium } from '../utils/premium'
 import { syncSmartReminders } from '../utils/notifications'
 import { spacingState, spaceActives, restoreActives, dismissSpacing } from '../utils/active-spacing'
 import { currentSeason, SEASONS } from '../utils/seasons'
@@ -268,7 +268,7 @@ export default function TodayScreen({ navigation, route }) {
       // A new week, level or the end of a rest week changes the Rekod nights:
       // the routine follows at once, without opening Rekod (audit 2026-10-25).
       // Premium only: without it, her routine stays as it is (Rekod audit 2).
-      if (p && p.builtKey !== rekodKey(p) && rebuilding.current !== rekodKey(p) && await isPremiumUser(user.id).catch(() => false)) {
+      if (p && p.builtKey !== rekodKey(p) && rebuilding.current !== rekodKey(p) && await rekodPremium(user.id, p).catch(() => false)) {
         rebuilding.current = rekodKey(p)
         refreshRekodRoutine(user.id, p).then(() => { syncSmartReminders(user.id); load() }).catch(error => logError('Today_rekodRefresh', error, {}, 'warn'))
       }
@@ -951,7 +951,7 @@ export default function TodayScreen({ navigation, route }) {
       <Pressable onPress={() => navigation.navigate('Rekod')} style={({ pressed }) => [styles.programme, { opacity: pressed ? 0.9 : 1 }]}>
         <View style={styles.programmeIcon}><FeatureIcon name="rekod" size={22} color="#FFFFFF" /></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.programmeKicker}>{plan ? t('WEEK {n} OF {total}', { n: Math.min(weekOf(plan), planWeeks(plan)), total: planWeeks(plan) }) : t('PREMIUM · REKOD')}</Text>
+          <Text style={styles.programmeKicker}>{plan ? `${t('WEEK {n} OF {total}', { n: Math.min(weekOf(plan), planWeeks(plan)), total: planWeeks(plan) })}${plan.pausedAt ? ` · ${t('Paused').toUpperCase()}` : ''}` : t('PREMIUM · REKOD')}</Text>
           <Text style={styles.programmeTitle} numberOfLines={1}>{plan ? goalsTitle(plan).split(' · ').map(g => t(g)).join(' · ') : t('Rekod: your skin programme, made for you')}</Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="#C5A8BB" />

@@ -66,6 +66,14 @@ export const isPremiumUser = async (userId) => {
   }
 }
 
+// Rekod adapts for Premium, and for a programme begun during the free period,
+// until its planned end (Lita, 2026-12-02).
+export const rekodPremium = async (userId, plan) => {
+  if (await isPremiumUser(userId)) return true
+  const { freeToFinish } = require('./rekod-schedule')
+  return freeToFinish(plan, PAYWALL_STARTS)
+}
+
 // Sent with Koda and Dekod calls: a team account viewing the app as Free gets
 // the free limits on the server too (it can only lower the rights).
 export const viewHeaders = async (userId) => ((await isPremiumUser(userId)) ? {} : { 'x-skynkod-view': 'free' })

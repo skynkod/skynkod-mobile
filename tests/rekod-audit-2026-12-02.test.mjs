@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nightCounts, weekPattern, treatmentOf, calmPhase, canStepUp, applyCheckIn } from '../utils/rekod-schedule.js'
+import { nightCounts, weekPattern, treatmentOf, calmPhase, canStepUp, applyCheckIn, freeToFinish, pausePlan, resumePlan, weekOf, checkInDue, SKIPPED_HOLD } from '../utils/rekod-schedule.js'
 
 // Rekod audit 2026-12-02, point 1: calm with hydration never gets retinol or acids,
 // in the plan, after an extension, or in maintenance.
@@ -36,5 +36,36 @@ for (const experience of ['none', 'some', 'used']) for (const level of [0, 1, 2,
   if (raised) assert.ok(canStepUp(plan), JSON.stringify(plan))
   if (!canStepUp(plan)) assert.equal(raised, false, JSON.stringify(plan))
 }
+
+// Point 19: a programme begun before the paywall runs free to its planned end.
+const PAYWALL = '2027-02-17T00:00:00Z'
+const before = { goal: 'clear', goals: ['clear'], startedAt: '2027-01-10T08:00:00Z' }
+assert.equal(freeToFinish(before, PAYWALL, new Date('2027-03-20T08:00:00Z')), true)
+assert.equal(freeToFinish(before, PAYWALL, new Date('2027-04-10T08:00:00Z')), false)
+assert.equal(freeToFinish({ ...before, extraWeeks: 4 }, PAYWALL, new Date('2027-04-10T08:00:00Z')), false, 'an extension is not free')
+assert.equal(freeToFinish({ ...before, startedAt: '2027-02-20T08:00:00Z' }, PAYWALL, new Date('2027-03-01T08:00:00Z')), false)
+assert.equal(freeToFinish(null, PAYWALL), false)
+
+// Point 20: a pause holds the week, gives gentle nights only, no check-in; resuming picks up where it stopped.
+const running = { goal: 'clear', goals: ['clear'], experience: 'used', level: 3, levelSince: 1, startedAt: '2026-11-01T08:00:00Z', checkins: [{ week: 2, answer: 'good', at: '2026-11-09T08:00:00Z' }] }
+const pausedAt = new Date('2026-11-20T08:00:00Z')
+const paused = pausePlan(running, pausedAt)
+const later = new Date('2026-12-10T08:00:00Z')
+assert.equal(weekOf(paused, later), weekOf(running, pausedAt))
+assert.deepEqual(nightCounts(paused, later), { ex: 0, ret: 0, rep: 0, reset: 7 })
+assert.ok(weekPattern(paused).every(n => n === 'reset'))
+assert.equal(checkInDue(paused, later), false)
+const back = resumePlan(paused, later)
+assert.equal(back.pausedAt, null)
+assert.equal(weekOf(back, later), weekOf(running, pausedAt))
+assert.equal(Date.parse(back.checkins[0].at) - Date.parse(running.checkins[0].at), later - pausedAt)
+
+// Point 25: more than half of the evenings skipped, "All good" keeps the pace.
+assert.equal(SKIPPED_HOLD(3), true)
+assert.equal(SKIPPED_HOLD(4), false)
+assert.equal(SKIPPED_HOLD(null), false, 'unknown never holds back')
+const ready = { goal: 'clear', goals: ['clear'], experience: 'used', level: 1, levelSince: 1, startedAt: startedWeeksAgo(4) }
+assert.equal(applyCheckIn(ready, 'good', new Date(), { eveningsDone: 2 }).level, 1)
+assert.equal(applyCheckIn(ready, 'good', new Date(), { eveningsDone: 6 }).level, 2)
 
 console.log(`rekod audit 2026-12-02: ${checked} gentle plans checked`)
