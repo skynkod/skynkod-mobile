@@ -110,3 +110,15 @@ Deux relectures ont tourné en parallèle. J'ai vérifié moi-même, dans le cod
 - **1. Koda :** le serveur donne un ticket signé à chaque recherche. Il refuse toute suite sans ticket valide : ticket absent, trop vieux (plus de 10 minutes), venant d'une autre personne ou d'une autre question, ou étape inventée. Une question compte 6 étapes au maximum. Les tests du ticket passent. **À mettre en ligne** : le serveur, et l'app (qui renvoie le ticket).
 - **2. Catalogue :** plus aucune publication automatique. Chaque liste d'ingrédients attend ta validation. **À mettre en ligne** avec le serveur.
 - **3. Photos :** la photo est vraiment effacée, et les liens ne durent plus qu'une heure. Enregistré dans l'app (commit e4248c5).
+
+## Corrections du 2 décembre (points 4 à 12)
+
+- **4. E-mails :** l'avertissement part seulement vers l'adresse de connexion, que personne ne peut changer seul. Le prénom est filtré et coupé à 40 caractères. *(serveur, à mettre en ligne)*
+- **5. Mot de passe oublié et Google :** méthode PKCE. Le lien ne contient qu'un code à usage unique, qui ne marche que sur le téléphone qui a demandé l'e-mail. *(app, enregistré)* **Reste à faire avant l'App Store :** retirer « exp:// » des adresses autorisées. On ne peut pas encore le faire : ton téléphone en a besoin pendant le développement.
+- **6. Téléphone :** à la déconnexion et à la suppression du compte, tout ce qui est à elle est effacé du téléphone : réponses de santé, copies en mémoire, position, exports. Les réponses de l'inscription ne sont plus copiées en clair sur le téléphone. *(app, enregistré)*
+- **7. Bouton Premium de l'équipe :** il ne marche que pour un compte de l'équipe, vérifié par le serveur. *(app, enregistré)*
+- **8. Koda cherche sur internet :** compte maintenant comme une question Koda, avec la limite de la semaine. *(serveur, à mettre en ligne)*
+- **9. Consentement santé :** le serveur retire lui-même les données de santé si la personne n'a pas donné son accord. *(serveur, à mettre en ligne)*
+- **10. Liens :** seuls les liens « https » s'ouvrent, ceux de Koda et ceux des propositions de produits. *(serveur à mettre en ligne, et app enregistrée)*
+- **12. Dekod :** le serveur lit la taille de la photo avant de l'ouvrir, et refuse d'ouvrir une image géante. *(serveur, à mettre en ligne)*
+- **11 et 13 :** pas encore faits. Ils demandent ton accord : supprimer l'ancien serveur, et changer les réglages de connexion.
