@@ -147,8 +147,8 @@ export default function ProductsScreen({ navigation }) {
     if (!offer) return
     const date = d => d.toLocaleDateString(language, { day: 'numeric', month: 'short' })
     Alert.alert(t('New for your skin?'), [
-      // The same test as the card on Home (AAD, rulebook R11): elbow, 7 days.
-      t('Put a little on the inside of your elbow, morning and evening, for 7 days. Redness or itching before then? Stop it. In 7 days, we’ll ask you how it went.'),
+      // The same test as the card on Home: jawline, 3 to 5 days (Lita, 2026-12-02).
+      t('Put a little on a small area of your jawline, morning and evening, for 3 to 5 days. Redness, itching or spots? Stop it. In 5 days, we’ll ask you how it went.'),
       offer.other ? t('You started {other} on {date}. One new product at a time: wait until {until} to know what suits your skin.', { other: offer.other.name, date: date(new Date(offer.other.date)), until: date(offer.other.until) }) : null,
     ].filter(Boolean).join('\n\n'), [
       { text: t('No thanks'), style: 'cancel', onPress: () => declinePatchTest(user.id).catch(() => {}) },

@@ -264,7 +264,7 @@ export default {
   "It's there in a small amount": "Il est présent en petite quantité",
   "There's only a trace of it, near the end of the list": "Il n’y en a qu’une trace, en fin de liste",
   "{a}, so it's likely to {b}. We'd skip this one.": "{a}, donc il risque de {b}. On passerait notre tour.",
-  "{a}. Many people with {b} tolerate it, so test it first: a little on the inside of your elbow, morning and evening, for 7 days, before using it on your face.": "{a}. Côté {b}, beaucoup de personnes le tolèrent, alors teste-le d’abord : un peu à l’intérieur du coude, matin et soir, pendant 7 jours, avant de l’utiliser sur ton visage.",
+  "{a}. Many people with {b} tolerate it, so test it first: a little on a small area of your jawline, morning and evening, for 3 to 5 days, before using it on your whole face.": "{a}. Côté {b}, beaucoup de personnes le tolèrent, alors teste-le d’abord : un peu sur une petite zone de ta mâchoire, matin et soir, pendant 3 à 5 jours, avant de l’utiliser sur tout ton visage.",
   "{a}, so it's usually fine. Just keep an eye on how your skin reacts.": "{a}, donc c’est en général OK. Surveille juste comment ta peau réagit.",
 
   // ---------- Ingredient guide: what suits her skin ----------
@@ -465,8 +465,8 @@ export default {
   "How to patch test a new product": "Comment tester un nouveau produit",
   "A week that can save your skin.": "Une semaine qui peut sauver ta peau.",
   "A patch test tells you if a product irritates you before you put it all over your face. An allergy can take a few days to show, so one evening isn’t enough.": "Un test cutané te dit si un produit t’irrite avant de l’appliquer sur tout le visage. Une allergie peut mettre quelques jours à apparaître : un seul soir ne suffit pas.",
-  "Apply the usual amount on a coin-sized spot inside your elbow": "Applique la quantité habituelle sur une zone de la taille d’une pièce, à l’intérieur du coude",
-  "Morning and evening, for 7 to 10 days (a cleanser: leave it 5 minutes, then rinse)": "Matin et soir, pendant 7 à 10 jours (un nettoyant : laisse-le 5 minutes, puis rince)",
+  "Apply the usual amount on a coin-sized spot of your jawline": "Applique la quantité habituelle sur une zone de la taille d’une pièce, sur ta mâchoire",
+  "Morning and evening, for 3 to 5 days (a cleanser: leave it 5 minutes, then rinse)": "Matin et soir, pendant 3 à 5 jours (un nettoyant : laisse-le 5 minutes, puis rince)",
   "Watch for redness, itching, swelling or small bumps": "Surveille les rougeurs, démangeaisons, gonflements ou petits boutons",
   "Nothing happened? Start on your face every other evening for the first week": "Rien ne s’est passé ? Commence sur ton visage un soir sur deux la première semaine",
   "Swelling, hives or trouble breathing are an allergic reaction: wash it off and get medical help right away.": "Un gonflement, de l’urticaire ou du mal à respirer, c’est une réaction allergique : rince et demande tout de suite une aide médicale.",

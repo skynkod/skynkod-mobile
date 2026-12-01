@@ -1473,7 +1473,7 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
                 {t('No product for this step is 100% safe for your skin yet (because of the points above), so this is the closest match.')}
               </Text>
               <Text style={[GTYPE.caption, { color: C.primary, lineHeight: 18, ...GFW('600') }]}>
-                {t('Test it first: a little on the inside of your elbow, morning and evening, for 7 days. Redness, itching or swelling? Stop and remove it. Then start on your face every other evening for the first week.')}
+                {t('Test it first: a little on a small area of your jawline, morning and evening, for 3 to 5 days. Redness, itching, swelling or spots? Stop and remove it. Then use it on your whole face every other evening for the first week.')}
               </Text>
               {!s.accepted ? (
                 <View style={{ gap: SPACING.sm, marginTop: SPACING.sm }}>

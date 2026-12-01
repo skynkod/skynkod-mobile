@@ -49,10 +49,10 @@ export const BASICS = [
     minutes: 2,
     forProfile: ['Sensitive', 'Sensitivity', 'Rosacea', 'Eczema', 'Redness'],
     ingredients: [],
-    // The American Academy of Dermatology's method (2026-10-27).
+    // On the jawline, 3 to 5 days: the real skin of the face, spots included (Lita, 2026-12-02).
     blocks: [
       { p: 'A patch test tells you if a product irritates you before you put it all over your face. An allergy can take a few days to show, so one evening isn’t enough.' },
-      { steps: ['Apply the usual amount on a coin-sized spot inside your elbow', 'Morning and evening, for 7 to 10 days (a cleanser: leave it 5 minutes, then rinse)', 'Watch for redness, itching, swelling or small bumps', 'Nothing happened? Start on your face every other evening for the first week'] },
+      { steps: ['Apply the usual amount on a coin-sized spot of your jawline', 'Morning and evening, for 3 to 5 days (a cleanser: leave it 5 minutes, then rinse)', 'Watch for redness, itching, swelling or small bumps', 'Nothing happened? Start on your face every other evening for the first week'] },
       { warn: 'Swelling, hives or trouble breathing are an allergic reaction: wash it off and get medical help right away.' },
       { tip: 'Introduce one new product at a time, two weeks apart. If something goes wrong, you’ll know which one.' },
     ],

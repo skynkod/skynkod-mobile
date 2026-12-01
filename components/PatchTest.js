@@ -31,7 +31,7 @@ export function PatchTestOffer({ userId, product, profile, style }) {
       <FeatureIcon name="flask-outline" size={18} color={colors.primary} style={{ marginTop: 1 }} />
       <View style={{ flex: 1 }}>
         {done === 'yes' ? (
-          <Text style={[GTYPE.caption, { color: colors.text, lineHeight: 18 }]}>{t('Put a little on the inside of your elbow, morning and evening, for 7 days. Redness or itching before then? Stop it. In 7 days, we’ll ask you how it went.')}</Text>
+          <Text style={[GTYPE.caption, { color: colors.text, lineHeight: 18 }]}>{t('Put a little on a small area of your jawline, morning and evening, for 3 to 5 days. Redness, itching or spots? Stop it. In 5 days, we’ll ask you how it went.')}</Text>
         ) : <>
           <Text style={[GTYPE.bodyStrong, { color: colors.text }]}>{t('New for your skin? Test it first on a small area.')}</Text>
           {offer.other ? (
@@ -53,7 +53,7 @@ export function PatchTestOffer({ userId, product, profile, style }) {
   )
 }
 
-// Home, on day 7: "Your test: all good?"
+// Home, on day 5: "Your test: all good?"
 export const usePatchTestDue = (userId) => {
   const [test, setTest] = useState(null)
   const reload = useCallback(() => {

@@ -88,7 +88,7 @@ const COPY = {
   // Added to the morning reminder on their day.
   rekodReview: 'Your Rekod review is ready.',
   dekodDay: 'Time for your weekly Dekod scan.',
-  patchTest: 'Your 7-day patch test is done: tell us how it went.',
+  patchTest: 'Your patch test is done: tell us how it went.',
   purgeCheck: 'Your spots after a new product: tell us how it’s going.',
 }
 
