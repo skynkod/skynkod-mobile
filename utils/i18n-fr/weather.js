@@ -24,7 +24,7 @@ export default {
   'Dry air (down to {h}%)': 'Air sec (jusqu’à {h} %)',
   'Your skin can lose water and feel tight. A hydrating serum on damp skin, a slightly richer cream, and a lip balm.': 'Ta peau peut perdre de l’eau et tirailler. Un sérum hydratant sur peau humide, une crème un peu plus riche et un baume à lèvres.',
   'Humid air ({h}%)': 'Air humide ({h} %)',
-  'The damp air keeps some water in your skin, but the cold still dries it: keep your usual cream, no need for a lighter one.': 'L’air humide garde un peu d’eau dans ta peau, mais le froid la dessèche quand même : garde ta crème habituelle, pas besoin d’une plus légère.',
+  'The damp air keeps some water in your skin, but the cold still dries it: don’t switch to a lighter cream.': 'L’air humide garde un peu d’eau dans ta peau, mais le froid la dessèche quand même : ne passe pas à une crème plus légère.',
   'Humid air helps your skin: your usual cream is enough.': 'L’air humide aide ta peau : ta crème habituelle suffit.',
   'A lighter gel cream is enough today, and cleanse well tonight.': 'Un gel-crème plus léger suffit aujourd’hui, et nettoie bien ta peau ce soir.',
   'Comfortable air ({h}%)': 'Air confortable ({h} %)',

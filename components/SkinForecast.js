@@ -5,7 +5,7 @@ import { useColors } from './ui'
 import FeatureIcon from './FeatureIcon'
 import { skyKind, SKY_LABEL } from './WeatherArt'
 import { GlossyIcon } from './FeatureIcon'
-import { useT } from '../utils/LanguageContext'
+import { useLanguage } from '../utils/LanguageContext'
 import { SPACING, RADIUS } from '../utils/theme'
 import { GTYPE, GFW, glassCard, GlossyFill } from './glossy'
 
@@ -15,7 +15,7 @@ import { GTYPE, GFW, glassCard, GlossyFill } from './glossy'
 // Without location: the season, and a button to turn local weather on.
 export default function SkinForecast({ forecast, now, season, signals = [], onEnableLocation, style }) {
   const colors = useColors()
-  const t = useT()
+  const { t, language } = useLanguage()
   // A part like 'retinoid night' (lowercase in the sentence): translated from its capitalised key too.
   const tl = v => { const x = t(v); if (x !== v) return x; const c = v.charAt(0).toUpperCase() + v.slice(1); const y = t(c); return y !== c ? y.charAt(0).toLowerCase() + y.slice(1) : v }
 
@@ -46,7 +46,10 @@ export default function SkinForecast({ forecast, now, season, signals = [], onEn
   }
 
   const tile = forecast.tiles[0]
-  const params = { ...(tile.tip.params || {}), when: t('Today') }
+  // "11:00" is written "11 h" in French (review 2026-12-02).
+  const fr = language === 'fr'
+  const hour = tile.tip.params?.hour
+  const params = { ...(tile.tip.params || {}), ...(hour && fr ? { hour: hour.replace(/:00$/, ' h') } : {}), when: t('Today') }
   const nowKind = now ? skyKind(now.code, now.isDay) : skyKind(forecast.tiles[0].code)
 
   return (

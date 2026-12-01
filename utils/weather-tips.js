@@ -17,13 +17,13 @@ export const weatherTips = (day, profile) => {
   const tips = []
 
   // Sun first: it matters every day.
-  if (uv >= 8) tips.push({ icon: 'sunny-outline', title: 'Very strong UV ({uv})', text: 'SPF 50 in the morning, again around {hour}, and shade between noon and 4 pm. A hat and sunglasses protect the thin skin around your eyes.', params: { uv, hour: `${day.uvPeakHour}:00` } })
-  else if (uv >= 5) tips.push({ icon: 'partly-sunny-outline', title: 'Strong UV ({uv})', text: 'SPF 30 or more in the morning. Outside for a while? Reapply every 2 hours, the strongest sun is around {hour}.', params: { uv, hour: `${day.uvPeakHour}:00` } })
+  if (uv >= 8) tips.push({ icon: 'sunny-outline', title: 'Very strong UV ({uv})', text: 'SPF 50 in the morning, again around {hour}, and shade between noon and 4 pm. A hat and sunglasses protect the thin skin around your eyes.', params: { uv, hour: day.uvPeakHour } })
+  else if (uv >= 5) tips.push({ icon: 'partly-sunny-outline', title: 'Strong UV ({uv})', text: 'SPF 30 or more in the morning. Outside for a while? Reapply every 2 hours, the strongest sun is around {hour}.', params: { uv, hour: day.uvPeakHour } })
   else tips.push({ icon: 'cloud-outline', title: 'Low UV ({uv})', text: 'UV still goes through clouds and windows: keep your sunscreen in the morning.', params: { uv } })
 
   // Air: dry or humid.
   if (hMin <= dryThreshold) tips.push({ icon: 'leaf-outline', title: 'Dry air (down to {h}%)', text: 'Your skin can lose water and feel tight. A hydrating serum on damp skin, a slightly richer cream, and a lip balm.', params: { h: hMin } })
-  else if (hMean >= 70 && t <= 12) tips.push({ icon: 'water-outline', title: 'Humid air ({h}%)', text: 'The damp air keeps some water in your skin, but the cold still dries it: keep your usual cream, no need for a lighter one.', params: { h: hMean } })
+  else if (hMean >= 70 && t <= 12) tips.push({ icon: 'water-outline', title: 'Humid air ({h}%)', text: 'The damp air keeps some water in your skin, but the cold still dries it: don’t switch to a lighter cream.', params: { h: hMean } })
   else if (hMean >= 70) tips.push({ icon: 'water-outline', title: 'Humid air ({h}%)', text: type === 'Dry' ? 'Humid air helps your skin: your usual cream is enough.' : 'A lighter gel cream is enough today, and cleanse well tonight.', params: { h: hMean } })
   else tips.push({ icon: 'water-outline', title: 'Comfortable air ({h}%)', text: 'Your usual moisturizer is right for today.', params: { h: hMean } })
 
@@ -40,5 +40,5 @@ export const weatherTips = (day, profile) => {
   return tips
 }
 
-// The 3 days ahead, in a few words each.
-export const dayLabel = (index) => (index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : 'In 2 days')
+// The 3 days ahead: Today, Tomorrow, then the day's name.
+export const dayLabel = (index) => (index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : null)

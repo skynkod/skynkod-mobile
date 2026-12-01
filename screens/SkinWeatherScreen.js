@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native'
+import { View, Text, StyleSheet, ActivityIndicator, Pressable, RefreshControl, Linking } from 'react-native'
 import * as Location from 'expo-location'
 import { Ionicons } from '@expo/vector-icons'
 import { Screen, useColors } from '../components/ui'
 import FeatureIcon, { GlossyIcon } from '../components/FeatureIcon'
 import { GTYPE, GFW, glassCard, LabSection, GlossyFill } from '../components/glossy'
 import { skyKind, SKY_LABEL } from '../components/WeatherArt'
-import { useT } from '../utils/LanguageContext'
+import { useLanguage } from '../utils/LanguageContext'
 import { useTheme } from '../utils/ThemeContext'
 import { useAuth } from '../utils/AuthContext'
 import { useSkinProfile } from '../utils/useSkinProfile'
@@ -18,8 +18,14 @@ import { SPACING, RADIUS } from '../utils/theme'
 // today and the next two days, and every tip the weather calls for.
 export default function SkinWeatherScreen({ navigation }) {
   const colors = useColors()
-  const t = useT()
+  const { t, language } = useLanguage()
+  const fr = language === 'fr'
+  // Numbers the way each language writes them: "86 %" and "14 h" in French.
+  const pct = n => (fr ? `${n} %` : `${n}%`)
+  const hourOf = h => (fr ? `${h} h` : `${h}:00`)
+  const weekday = date => { const [y, m, d] = String(date).split('-').map(Number); const s = new Date(y, m - 1, d).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1) }
   const { coords, updateLocation } = useTheme()
+  const [refreshing, setRefreshing] = useState(false)
   const { user } = useAuth()
   const profile = useSkinProfile(user?.id)
   const [now, setNow] = useState(null)
@@ -37,6 +43,13 @@ export default function SkinWeatherScreen({ navigation }) {
       .catch(() => {})
   }, [coords?.latitude, coords?.longitude])
   useEffect(() => { load() }, [load])
+  const onRefresh = async () => { setRefreshing(true); load(); setTimeout(() => setRefreshing(false), 800) }
+  // Location refused for good: only the phone settings can turn it back on.
+  const enableLocation = async () => {
+    const permission = await Location.getForegroundPermissionsAsync().catch(() => null)
+    if (permission && !permission.granted && !permission.canAskAgain) return Linking.openSettings()
+    updateLocation?.()
+  }
 
   if (!coords?.latitude) {
     return (
@@ -44,7 +57,7 @@ export default function SkinWeatherScreen({ navigation }) {
         <View style={[styles.card, { ...glassCard(colors), borderColor: colors.border }]}>
           <GlossyIcon name="forecast" size={48} />
           <Text style={[GTYPE.body, { color: colors.text, marginTop: SPACING.sm, lineHeight: 21 }]}>{t('Turn on your location to see the weather where you are and what your skin needs today.')}</Text>
-          <Pressable onPress={() => updateLocation?.()} style={[styles.button, { backgroundColor: colors.primary, overflow: 'hidden' }]}><GlossyFill />
+          <Pressable onPress={enableLocation} style={[styles.button, { backgroundColor: colors.primary, overflow: 'hidden' }]}><GlossyFill />
             <Ionicons name="location-outline" size={16} color={colors.onPrimary} />
             <Text style={[GTYPE.bodyStrong, { color: colors.onPrimary }]}>{t('Turn on local weather')}</Text>
           </Pressable>
@@ -55,10 +68,10 @@ export default function SkinWeatherScreen({ navigation }) {
 
   const today = days?.[0]
   const kind = now ? skyKind(now.code, now.isDay) : today ? skyKind(today.code) : 'cloudy'
-  const tips = weatherTips(today, profile)
+  const tips = weatherTips(today, profile).map(tip => ({ ...tip, params: tip.params?.hour != null ? { ...tip.params, hour: hourOf(tip.params.hour) } : tip.params }))
 
   return (
-    <Screen back title={t('Skin weather')} subtitle={place || undefined}>
+    <Screen back title={t('Skin weather')} subtitle={place || undefined} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
       {!now && !days && !failed ? <ActivityIndicator color={colors.primary} style={{ marginTop: SPACING.xl }} /> : null}
       {failed && !now && !days ? (
         <Pressable onPress={load} style={[styles.card, { ...glassCard(colors), borderColor: colors.border }]}>
@@ -79,10 +92,10 @@ export default function SkinWeatherScreen({ navigation }) {
           <View style={styles.grid}>
             {[
               ['sunny-outline', t('UV now'), now ? `${now.uv}` : '–'],
-              ['sunny-outline', t('UV max today'), today ? `${Math.round(today.uvMax)}${today.uvPeakHour != null && Math.round(today.uvMax) >= 1 ? ` · ${today.uvPeakHour}:00` : ''}` : '–'],
+              ['sunny-outline', t('UV max today'), today ? `${Math.round(today.uvMax)}${today.uvPeakHour != null && Math.round(today.uvMax) >= 1 ? ` · ${hourOf(today.uvPeakHour)}` : ''}` : '–'],
               ['thermometer-outline', t('Max today'), today ? `${Math.round(today.tempMax)}°` : '–'],
-              ['water-outline', t('Humidity now'), now ? `${now.humidity}%` : '–'],
-              ['leaf-outline', t('Driest air today'), today ? `${Math.round(today.humidityMin)}%` : '–'],
+              ['water-outline', t('Humidity now'), now ? pct(now.humidity) : '–'],
+              ['leaf-outline', t('Driest air today'), today ? pct(Math.round(today.humidityMin)) : '–'],
               ['flag-outline', t('Wind'), today ? `${Math.round(today.windMax)} km/h` : '–'],
             ].map(([icon, label, value]) => (
               <View key={label} style={[styles.cell, { backgroundColor: colors.primarySoft }]}>
@@ -116,7 +129,7 @@ export default function SkinWeatherScreen({ navigation }) {
           <View style={styles.days}>
             {days.slice(0, 3).map((d, i) => (
               <View key={d.date} style={[styles.day, { ...glassCard(colors), borderColor: colors.border }]}>
-                <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{t(dayLabel(i))}</Text>
+                <Text style={[GTYPE.caption, { color: colors.primary, ...GFW('700') }]}>{dayLabel(i) ? t(dayLabel(i)) : weekday(d.date)}</Text>
                 <Text style={[GTYPE.bodyStrong, { color: colors.text, marginTop: 4 }]}>{Math.round(d.tempMax)}°</Text>
                 <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>{t(SKY_LABEL[skyKind(d.code)])}</Text>
                 <Text style={[GTYPE.caption, { color: colors.textSecondary }]}>UV {Math.round(d.uvMax)}</Text>
