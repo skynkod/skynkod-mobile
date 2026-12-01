@@ -85,3 +85,14 @@ Rien n'a été modifié.
 - **Remarqué au passage :**
   - la double vérification n'est pas activée sur le compte GoDaddy ;
   - le prix de renouvellement affiché ($84,999/an) est à vérifier dans « Manage Subscription ».
+
+## Protection contre les robots (2 décembre, avec Lita)
+
+- **Cloudflare :** Bot Fight Mode est activé. Les robots d'entraînement d'IA sont bloqués (GPTBot reçoit un refus 403, vérifié). Bot Preference Sync est activé, et `robots.txt` interdit l'entraînement d'IA.
+- **Turnstile (clé publique 0x4AAAAAAGbw3WYKXIxgJ7BW, hostnames skynkod.com et www) :**
+  - **Landing page :** les deux formulaires de la liste d'attente envoient un jeton à `POST /waitlist` (serveur, version 51). Le serveur le vérifie avec `TURNSTILE_SECRET` et répond pareil, que l'e-mail soit nouveau ou déjà inscrit : c'est la correction du point 8.
+  - **Base :** l'écriture directe dans `waitlist` est fermée (`waitlist-turnstile-2026-12-02.sql`, vérifié par un refus 401).
+  - **Page Statistiques :** la connexion porte le jeton.
+  - **App (Expo Go) :** l'inscription, la connexion, le mot de passe oublié et « renvoyer l'e-mail » passent par skynkod.com/captcha dans une petite fenêtre (`components/HumanCheck.js`).
+  - **Supabase Auth :** la protection captcha Turnstile est activée par Lita. Une connexion sans jeton est refusée (vérifié).
+- **Publication :** le site en ligne vient de `skynkod-website/dist/`, publié le 30 novembre par une autre session. Les 4 fichiers modifiés (index.html, assets/site.js, stats/index.html, captcha/index.html) ont été publiés avec `wrangler deploy`, rien d'autre. Ces fichiers ne sont pas enregistrés dans git, parce que le reste du dossier `dist/` contient le travail non enregistré de cette autre session.
