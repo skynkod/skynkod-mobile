@@ -102,3 +102,11 @@ Deux relectures ont tourné en parallèle. J'ai vérifié moi-même, dans le cod
 2. **Avant TestFlight :** les points 4, 5 et 6.
 3. **Avant le 17 février (paywall) :** les points 7 et 8.
 4. **Plus tard :** les points 9 à 13.
+
+---
+
+## Corrections du 2 décembre (points 1 à 3)
+
+- **1. Koda :** le serveur donne un ticket signé à chaque recherche. Il refuse toute suite sans ticket valide : ticket absent, trop vieux (plus de 10 minutes), venant d'une autre personne ou d'une autre question, ou étape inventée. Une question compte 6 étapes au maximum. Les tests du ticket passent. **À mettre en ligne** : le serveur, et l'app (qui renvoie le ticket).
+- **2. Catalogue :** plus aucune publication automatique. Chaque liste d'ingrédients attend ta validation. **À mettre en ligne** avec le serveur.
+- **3. Photos :** la photo est vraiment effacée, et les liens ne durent plus qu'une heure. Enregistré dans l'app (commit e4248c5).
