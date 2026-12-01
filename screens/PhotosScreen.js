@@ -56,11 +56,8 @@ export default function PhotosScreen({ route }) {
       const { error: uploadError } = await supabase.storage.from('photos').upload(fileName, body, { contentType: 'image/jpeg' })
       if (uploadError) throw uploadError
 
-      const { data: signed, error: urlError } = await supabase.storage.from('photos').createSignedUrl(fileName, 60 * 60 * 24 * 365)
-      if (urlError) throw urlError
-      if (!signed?.signedUrl) throw new Error('Failed to get signed URL')
-
-      const { error: dbError } = await supabase.from('photos').insert({ user_id: userId, photo_url: signed.signedUrl, notes: '' })
+      // Only the file's path is kept; a 1-hour link is made each time it's shown (security audit 2026-12-02).
+      const { error: dbError } = await supabase.from('photos').insert({ user_id: userId, photo_url: fileName, notes: '' })
       if (dbError) throw dbError
 
       await fetch()
@@ -72,14 +69,14 @@ export default function PhotosScreen({ route }) {
     }
   }
 
-  const handleDelete = (photoId) => {
+  const handleDelete = (photo) => {
     Alert.alert(t('Delete photo?'), t('This cannot be undone.'), [
       { text: t('Cancel'), style: 'cancel' },
       {
         text: t('Delete'),
         style: 'destructive',
         onPress: async () => {
-          const ok = await deletePhoto(photoId)
+          const ok = await deletePhoto(photo)
           if (ok) fetch()
           else Alert.alert(t('Error'), t('Failed to delete photo'))
         },
@@ -117,7 +114,7 @@ export default function PhotosScreen({ route }) {
       ) : (
         <View style={styles.grid}>
           {list.map(photo => (
-            <Pressable key={photo.id} onLongPress={() => handleDelete(photo.id)} style={[styles.tile, { backgroundColor: colors.surface }]}>
+            <Pressable key={photo.id} onLongPress={() => handleDelete(photo)} style={[styles.tile, { backgroundColor: colors.surface }]}>
               <Image
                 source={{ uri: photo.photo_url }}
                 style={styles.image}
@@ -128,7 +125,7 @@ export default function PhotosScreen({ route }) {
                   {photo.created_at ? new Date(photo.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}
                 </Text>
               </View>
-              <Pressable onPress={() => handleDelete(photo.id)} hitSlop={8} style={styles.deleteBtn} accessibilityLabel={t('Delete photo')}>
+              <Pressable onPress={() => handleDelete(photo)} hitSlop={8} style={styles.deleteBtn} accessibilityLabel={t('Delete photo')}>
                 <Ionicons name="trash-outline" size={16} color="#fff" />
               </Pressable>
             </Pressable>

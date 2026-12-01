@@ -271,6 +271,13 @@ export async function uploadPhoto(fileName, blob) {
   }
 }
 
+// Progress photos (security audit 2026-12-02): the row keeps the file's path, never a
+// long-lived link; each time they're shown, a link valid 1 hour is made. Rows from
+// before kept a 1-year link: they still show, and their path is read from it.
+export const photoPathOf = photo => (/^https?:/.test(photo?.photo_url || '')
+  ? decodeURIComponent((photo.photo_url.split('/object/sign/photos/')[1] || '').split('?')[0]) || null
+  : photo?.photo_url || null)
+
 export async function getUserPhotos(userId) {
   try {
     const { data, error } = await supabase
@@ -279,19 +286,28 @@ export async function getUserPhotos(userId) {
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
     if (error) throw error
-    return data
+    const paths = (data || []).map(photoPathOf).filter(Boolean)
+    const { data: links } = paths.length ? await supabase.storage.from('photos').createSignedUrls(paths, 60 * 60) : { data: [] }
+    const linkOf = Object.fromEntries((links || []).filter(l => l.signedUrl).map(l => [l.path, l.signedUrl]))
+    return (data || []).map(p => ({ ...p, path: photoPathOf(p), photo_url: linkOf[photoPathOf(p)] || null }))
   } catch (error) {
     console.error('Get user photos error:', error)
     return []
   }
 }
 
-export async function deletePhoto(photoId) {
+// The file itself goes too, not only the row (security audit 2026-12-02).
+export async function deletePhoto(photo) {
   try {
+    const path = photo?.path || photoPathOf(photo)
+    if (path) {
+      const { error: fileError } = await supabase.storage.from('photos').remove([path])
+      if (fileError) throw fileError
+    }
     const { error } = await supabase
       .from('photos')
       .delete()
-      .eq('id', photoId)
+      .eq('id', photo.id)
     if (error) throw error
     return true
   } catch (error) {
