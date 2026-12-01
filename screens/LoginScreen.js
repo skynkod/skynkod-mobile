@@ -36,18 +36,19 @@ function LoginScreenInner({ onLogin, onNew }) {
     setResetStep('email')
   }
 
-  // Forgot password, step 2: the email link reopens the app with a recovery
-  // session in the URL fragment (#access_token=...&type=recovery).
+  // Forgot password, step 2: the email link reopens the app with a one-time code (?code=...).
   const recoveryUrl = Linking.useLinkingURL()
   useEffect(() => {
     if (!recoveryUrl || !recoveryUrl.includes('reset-password')) return
     const params = readAuthParams(recoveryUrl)
-    if (!params.access_token || !params.refresh_token) {
+    // PKCE (security audit 2026-12-02): the link holds a one-time code; only this phone,
+    // which asked for the email, can turn it into a session.
+    if (!params.code) {
       setMode('reset')
       setError(t(params.error_description) || t('This link has expired. Please ask for a new one.'))
       return
     }
-    supabase.auth.setSession({ access_token: params.access_token, refresh_token: params.refresh_token })
+    supabase.auth.exchangeCodeForSession(params.code)
       .then(({ error: sessionError }) => {
         setMode('reset')
         setError(null)

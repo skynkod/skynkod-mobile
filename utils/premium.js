@@ -52,11 +52,16 @@ const keepPaidUntil = (userId, info) => {
 export const PAYWALL_STARTS = '2027-02-17T00:00:00Z'
 export const openPeriod = () => Date.now() < Date.parse(PAYWALL_STARTS)
 
+// "See the app as Premium" only counts for a team account the server knows (security audit
+// 2026-12-02): anyone could set the key on her own phone. Asked once per account per run.
+const teamChecked = {}
+const isTeam = userId => (teamChecked[userId] = teamChecked[userId] || supabase.rpc('is_skynkod_admin').then(({ data, error }) => !error && data === true, () => false))
+
 // Premium = paid (her account says so) or, for the team, "See the app as Premium".
 export const isPremiumUser = async (userId) => {
   try {
     const flag = await AsyncStorage.getItem(`premium_${userId}`)
-    if (flag === 'true') return true
+    if (flag === 'true' && await isTeam(userId)) return true
     // Free for everyone until the paywall starts; the team can still view the app as Free.
     if (openPeriod() && flag !== 'false') return true
     const until = await paidUntil(userId)

@@ -78,7 +78,8 @@ export default function ProposalsScreen() {
                 {d.product_id ? <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 2 }]}>{d.label || `#${d.product_id}`}</Text> : null}
                 {d.category ? <Text style={[GTYPE.caption, { color: colors.textSecondary, marginTop: 2 }]}>{t(d.category)}</Text> : null}
                 {d.inci ? <Text numberOfLines={4} style={[GTYPE.caption, { color: colors.textSecondary, marginTop: SPACING.sm, lineHeight: 17 }]}>{d.inci}</Text> : null}
-                {d.source_url ? <Text onPress={() => Linking.openURL(d.source_url)} style={[GTYPE.caption, { color: colors.primary, marginTop: SPACING.xs }]}>{t('Source')}</Text> : null}
+                {/* Web pages only: a proposal's link is typed by whoever sent it (security audit 2026-12-02) */}
+                {/^https:\/\//i.test(d.source_url || '') ? <Text onPress={() => Linking.openURL(d.source_url)} style={[GTYPE.caption, { color: colors.primary, marginTop: SPACING.xs }]}>{t('Source')}</Text> : null}
                 <View style={[styles.rowBetween, { marginTop: SPACING.lg, gap: SPACING.sm }]}>
                   <Button title={t('Refuse')} variant="secondary" onPress={() => confirmReject(item)} disabled={busy === item.id} style={{ flex: 1 }} />
                   <Button title={t('Accept')} icon="checkmark" loading={busy === item.id} onPress={() => decide(item, true)} style={{ flex: 1 }} />

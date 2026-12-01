@@ -47,6 +47,7 @@ import PrivacyScreen from './screens/PrivacyScreen'
 import SuggestionsScreen from './screens/SuggestionsScreen'
 import ConditionScreen from './screens/ConditionScreen'
 import SkinCheckInScreen from './screens/SkinCheckInScreen'
+import { wipeLocalData } from './utils/local-wipe'
 import RekodScreen from './screens/RekodScreen'
 import DekodScreen from './screens/DekodScreen'
 import LayeringScreen from './screens/LayeringScreen'
@@ -376,12 +377,8 @@ function AppContent() {
       throw new Error(result?.error || 'Logout failed')
     }
 
-    const cacheKeys = ['journal_entries', 'user_products', 'today_routine', 'expenses', 'user_photos', 'chat_history', 'progress_photos', 'analysis_stats']
-    await AsyncStorage.multiRemove([
-      'skynkod_user',
-      `push_token_${userId}`,
-      ...cacheKeys.flatMap(key => [`cache_${key}`, `cache_${key}_timestamp`]),
-    ]).catch(err => logError('AppContent_logoutStorage', err, { userId }, 'warn'))
+    // Everything of hers the phone kept: health answers, caches, location, exports (security audit 2026-12-02).
+    await wipeLocalData(userId)
 
     await Notifications.cancelAllScheduledNotificationsAsync().catch(err =>
       logError('AppContent_logoutNotifications', err, { userId }, 'warn')

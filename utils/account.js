@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { wipeLocalData } from './local-wipe';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -20,8 +21,10 @@ export const deleteAccount = async () => {
       return { success: false, error: data.error || `HTTP ${response.status}` };
     }
 
-    // The login no longer exists server-side, so only clear it on this device.
+    // The login no longer exists server-side, so only clear it on this device,
+    // with everything of hers the phone kept (security audit 2026-12-02).
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    await wipeLocalData(session.user?.id);
     return { success: true };
   } catch (error) {
     return { success: false, error: error.message };

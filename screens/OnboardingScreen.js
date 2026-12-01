@@ -1827,7 +1827,7 @@ export default function OnboardingScreen({ userId, onComplete, onLeave, mode, on
     try {
       if (save) {
         const answers = answersOf()
-        await AsyncStorage.setItem('skynkod_skin_profile', JSON.stringify(answers))
+        // Her answers live in her account only, never in a plain copy on the phone (security audit 2026-12-02).
         const first = P.name || null
         if (userId && first) await AsyncStorage.setItem(`skynkod_first_name_${userId}`, first)
         if (userId) {

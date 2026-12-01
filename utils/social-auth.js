@@ -44,8 +44,9 @@ export const signInWithGoogle = async () => {
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo)
   if (result.type !== 'success') return null
   const params = readAuthParams(result.url)
-  if (!params.access_token || !params.refresh_token) throw new Error(params.error_description || 'Google sign-in was cancelled.')
-  const { data: session, error: sessionError } = await supabase.auth.setSession({ access_token: params.access_token, refresh_token: params.refresh_token })
+  // PKCE (security audit 2026-12-02): a one-time code, exchanged with the secret kept on this phone.
+  if (!params.code) throw new Error(params.error_description || 'Google sign-in was cancelled.')
+  const { data: session, error: sessionError } = await supabase.auth.exchangeCodeForSession(params.code)
   if (sessionError) throw sessionError
   return session.user
 }

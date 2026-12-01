@@ -14,6 +14,9 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInApp: true,
+    // PKCE (security audit 2026-12-02): email and Google links bring back a one-time code,
+    // useless without the secret this phone kept; never the sign-in tokens themselves.
+    flowType: 'pkce',
   },
 })
 
