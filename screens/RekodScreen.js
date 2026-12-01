@@ -34,7 +34,7 @@ import { GTYPE, GFW, glassBubble, GlossyFill, PageBackdrop, glassCard, LabSectio
 import FeatureIcon from '../components/FeatureIcon'
 import {
   GOALS, NIGHTS, nightInfo, goalOf, goalsTitle, weekOf, weekPattern, checkInDue,
-  buildRekodRoutine, getRekodPlan, startRekod, recordCheckIn, leaveRekod, pauseRekod, resumeRekod, isReactive, patternFromRoutine, isPurgingNow,
+  buildRekodRoutine, getRekodPlan, startRekod, ownActives, midReviewDue, recordCheckIn, leaveRekod, pauseRekod, resumeRekod, isReactive, patternFromRoutine, isPurgingNow,
   findSafeAlternative, stepWithProduct, replaceRoutineStep, refreshRekodRoutine,
   decideStep, stepId, saveRekodPlan, projectRekod, programmeFinished, startMaintenance,
   conflictWith, planWeeks, planWhy, extendRekod, restorePreviousRoutine, regularityOf, eveningsDone, endAdvice, optionsForStep,
@@ -163,12 +163,14 @@ export default function RekodScreen({ navigation }) {
   const [loadFailed, setLoadFailed] = useState(false)
   const [routine, setRoutine] = useState(null)
   const [answers, setAnswers] = useState({})
-  const [step, setStep] = useState('intro') // intro | sensitive | experience | priority | preview
+  const [step, setStep] = useState('intro') // intro | goals | sensitive | expRet | expAcid | products | preview
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
   const [own, setOwn] = useState(null) // { period, index } while choosing her own product
   const [sheet, setSheet] = useState(null) // { period, idx }: a step's details
   const [checkOpen, setCheckOpen] = useState(false)
+  // The halfway review (Rekod v2): goal by goal, what changed so far.
+  const [midResults, setMidResults] = useState({})
   // Her evenings this week, read when the review opens: "All good" says honestly if the pace stays (Lita, 2026-12-02).
   const [skippedWeek, setSkippedWeek] = useState(false)
   React.useEffect(() => {
@@ -410,7 +412,7 @@ export default function RekodScreen({ navigation }) {
     if (!user?.id) return
     getUserProfile(user.id).then(row => {
       const sp = row?.skin_profile || {}
-      setKnown({ reactivity: sp.reactivity, actives: sp.actives })
+      setKnown({ reactivity: sp.reactivity, actives: sp.actives, retExp: sp.retExp, acidExp: sp.acidExp })
       const fromSignup = { clear: 'clear', hydration: 'hydration', even_tone: 'spots', anti_aging: 'antiaging' }
       // Her main then secondary concern lead the goal list (Lita, 2026-10-24).
       const fromConcern = { Acne: 'clear', 'Dark spots': 'spots', 'Fine lines': 'antiaging', Redness: 'calm', Sensitivity: 'calm', Dryness: 'hydration', Dehydration: 'hydration', Dullness: 'glow', 'Large pores': 'pores', Oily: 'pores' }
@@ -423,22 +425,25 @@ export default function RekodScreen({ navigation }) {
   // quiz no longer removes its question from the count, or from the way back.
   const [quizStart, setQuizStart] = useState(null)
   const [picks, setPicks] = useState({}) // the questions she answered in this quiz
-  const asked = quizStart || { reactivity: !!known.reactivity, actives: !!known.actives }
-  const confirmGoals = (list = picked) => {
-    setQuizStart({ reactivity: !!known.reactivity, actives: !!known.actives })
+  const asked = quizStart || { reactivity: !!known.reactivity, retExp: !!(known.retExp || known.actives), acidExp: !!(known.acidExp || known.actives) }
+  // Rekod v2 (Lita, 2026-12-02): her experience active by active, retinol and acids.
+  // What she said before counts; else her own products answer (a retinol or an acid
+  // in My products = "a little"); else we ask. No "more retinol or more exfoliation":
+  // her goals decide.
+  const confirmGoals = async (list = picked) => {
+    const own = await ownActives(user.id).catch(() => ({}))
+    const retExp = known.retExp || known.actives || (own.ret ? 'some' : null)
+    const acidExp = known.acidExp || known.actives || (own.acid ? 'some' : null)
+    setQuizStart({ reactivity: !!known.reactivity, retExp: !!retExp, acidExp: !!acidExp })
     setPicks({})
     const reactive = profile?.skin_type === 'Sensitive' || [...(profile?.skin_conditions || []), ...(profile?.skin_concerns || [])].some(c => REACTIVE.includes(c))
-    const base = { goal: list[0], goals: list, sensitive: reactive || known.reactivity === 'often' }
-    // Her experience with actives is kept even when the sensitivity question comes first (audit 2026-12-02).
-    if (!known.reactivity) { setAnswers(known.actives ? { ...base, experience: known.actives } : base); return setStep('sensitive') }
-    if (!known.actives) { setAnswers(base); return setStep('experience') }
-    const withExp = { ...base, experience: known.actives }
-    setAnswers(withExp)
-    setStep(known.actives === 'used' ? 'priority' : 'products')
+    const base = { goal: list[0], goals: list, sensitive: reactive || known.reactivity === 'often', retExp, acidExp, experience: maxExp(retExp, acidExp) }
+    setAnswers(base)
+    setStep(!known.reactivity ? 'sensitive' : !retExp ? 'expRet' : !acidExp ? 'expAcid' : 'products')
   }
 
   // The quiz, one question per screen: only what we don't know yet.
-  const quizOrder = ['goals', ...(!asked.reactivity ? ['sensitive'] : []), ...(!asked.actives ? ['experience'] : []), ...((answers.experience || known.actives) === 'used' ? ['priority'] : []), 'products']
+  const quizOrder = ['goals', ...(!asked.reactivity ? ['sensitive'] : []), ...(!asked.retExp ? ['expRet'] : []), ...(!asked.acidExp ? ['expAcid'] : []), 'products']
   const quizProgress = (id) => {
     const i = Math.max(0, quizOrder.indexOf(id))
     return (
@@ -452,7 +457,7 @@ export default function RekodScreen({ navigation }) {
   const buildPreview = async (final) => {
     setBusy(true)
     try {
-      const draft = { ...final, sensitive: !!final.sensitive || isReactive(profile), reactive: isReactive(profile), level: { none: 0, some: 1, used: 2 }[final.experience] ?? 0, startedAt: new Date().toISOString(), checkins: [] }
+      const draft = { ...final, algo: 2, sensitive: !!final.sensitive || isReactive(profile), reactive: isReactive(profile), level: { none: 0, some: 1, used: 2 }[final.experience] ?? 0, startedAt: new Date().toISOString(), checkins: [] }
       // The built routine tells the preview what the plan holds (pregnancy, steps with no safe product).
       const built = await buildRekodRoutine(user.id, draft, profile)
       setDraft({ ...draft, ...built.flags })
@@ -478,14 +483,15 @@ export default function RekodScreen({ navigation }) {
   const answer = (key, value) => {
     setPicks(p => ({ ...p, [key]: true }))
     if (key === 'sensitive') remember({ reactivity: value ? 'often' : 'rarely' })
-    if (key === 'experience') remember({ actives: value })
     const next = { ...answers, [key]: value }
+    if (key === 'retExp' || key === 'acidExp') {
+      next.experience = maxExp(next.retExp, next.acidExp)
+      remember({ [key]: value })
+    }
     setAnswers(next)
-    const experience = next.experience || known.actives
-    if (key === 'sensitive') setStep(!asked.actives ? 'experience' : experience === 'used' ? 'priority' : 'products')
-    else if (key === 'experience') setStep(value === 'used' ? 'priority' : 'products')
-    else if (key === 'priority') setStep('products')
-    else buildPreview(next)
+    const at = quizOrder.indexOf(step)
+    if (step === 'products') buildPreview(next)
+    else setStep(quizOrder[at + 1] || 'products')
   }
 
   // One tap only: a second "Start my Rekod" would save the Rekod routine as her "before" (audit 2026-12-02).
@@ -514,8 +520,18 @@ export default function RekodScreen({ navigation }) {
   const checkIn = async (value) => {
     setBusy(true)
     try {
-      const res = await recordCheckIn(user.id, plan, value, profile)
+      const mid = midReviewDue(plan) && goalsOf(plan).every(g => midResults[g]) ? midResults : null
+      const res = await recordCheckIn(user.id, plan, value, profile, mid)
+      setMidResults({})
       markAsked(user.id)
+      // What changed, said once: v2 now refines her programme, or the halfway review moved it.
+      const said = [
+        res.plan.refined && !plan.refined && t('Your programme has been refined to cover your goals better.'),
+        mid && res.plan.midAdvice === 'derm' && t('Something got worse. Show your skin to a dermatologist before going on: they can find the cause. Skynkod is not a doctor.'),
+        mid && res.plan.midAdvice === 'boost' && t('Your programme now gives more room to: {goals}.', { goals: res.plan.boost.map(g => t(goalOf(g).title)).join(', ') }),
+        mid && res.plan.midAdvice === 'regular' && t('Actives need regular use to work: try to do your routine as often as you can these next weeks.'),
+      ].filter(Boolean)
+      if (said.length) Alert.alert(t('Your Rekod'), said.join('\n\n'))
       syncSmartReminders(user.id)
       track('rekod_checkin', { answer: value })
       setPlan(res.plan)
@@ -960,6 +976,28 @@ export default function RekodScreen({ navigation }) {
         <BottomSheetModal visible={checkOpen} onClose={() => setCheckOpen(false)}>
           <Text style={[styles.sheetTitle, { color: C.text }]}>{plan.maintenance ? t('Is your skin still doing well?') : t('Any stinging or redness this week?')}</Text>
           <Text style={[GTYPE.caption, { color: C.muted, marginTop: 4 }]}>{t('Your plan adapts to your answer.')}</Text>
+          {/* Halfway (Rekod v2, Lita 2026-12-02): one more question in the same sheet, goal by goal */}
+          {midReviewDue(plan) ? (
+            <View style={{ marginTop: SPACING.lg, gap: SPACING.sm }}>
+              <Text style={[GTYPE.bodyStrong, { color: C.text }]}>{t('Halfway through: what has changed so far?')}</Text>
+              {goalsOf(plan).map(g => (
+                <View key={g} style={{ gap: 6 }}>
+                  <Text style={[GTYPE.caption, { color: C.textSecondary, ...GFW('700') }]}>{t(GOAL_SIGN[g] || goalOf(g).title)}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {RESULT_CHOICES.map(([v, label]) => {
+                      const on = midResults[g] === v
+                      return (
+                        <Pressable key={v} onPress={() => { tap(); setMidResults(r => ({ ...r, [g]: v })) }} accessibilityRole="button" accessibilityState={{ selected: on }}
+                          style={[styles.miniChip, { borderWidth: 1, borderColor: on ? C.primary : C.border, backgroundColor: on ? C.primarySoft : C.card }]}>
+                          <Text style={[GTYPE.caption, { color: on ? C.primary : C.text, ...GFW(on ? '700' : '500') }]}>{t(label)}</Text>
+                        </Pressable>
+                      )
+                    })}
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
           {(() => {
             // A Dekod from the last 3 days points to an answer.
             const week = recentScan(scans, 3)
@@ -1193,14 +1231,14 @@ export default function RekodScreen({ navigation }) {
   // Quiz: one question per screen.
   const QUESTIONS = {
     sensitive: { n: 1, title: 'Does your skin react easily?', options: [{ v: false, t: 'Rarely' }, { v: true, t: 'Yes, often' }] },
-    experience: { n: 2, title: 'Is your skin used to actives?', sub: 'Acids, retinol, vitamin C.', options: [{ v: 'none', t: 'Never tried them' }, { v: 'some', t: 'A little' }, { v: 'used', t: 'Yes, regularly' }] },
-    priority: { n: 3, title: 'What do you want more of?', options: [{ v: 'retinoid', t: 'More retinol' }, { v: 'exfoliation', t: 'More exfoliation' }, { v: null, t: 'A bit of both' }] },
+    expRet: { title: 'Is your skin used to retinol?', sub: 'Retinol, retinal or a prescription retinoid.', key: 'retExp', options: [{ v: 'none', t: 'Never tried it' }, { v: 'some', t: 'A little' }, { v: 'used', t: 'Yes, regularly' }] },
+    expAcid: { title: 'Is your skin used to exfoliating acids?', sub: 'AHA, BHA, glycolic or salicylic acid, peels.', key: 'acidExp', options: [{ v: 'none', t: 'Never tried them' }, { v: 'some', t: 'A little' }, { v: 'used', t: 'Yes, regularly' }] },
     products: { title: 'Which products should your plan use?', sub: 'Every product we suggest is checked against your skin.', key: 'productPref', options: [{ v: 'own', t: 'Mine first, when they suit my skin' }, { v: 'new', t: 'Suggest new products' }] },
   }
   const q = QUESTIONS[step]
   if (!q || busy) return <Loading label={busy ? 'Building your Rekod…' : undefined} />
   return (
-    <Shell navigation={navigation} scroll={false} onBack={() => setStep(step === 'products' ? ((answers.experience || known.actives) === 'used' ? 'priority' : !asked.actives ? 'experience' : !asked.reactivity ? 'sensitive' : 'goals') : step === 'priority' ? (!asked.actives ? 'experience' : !asked.reactivity ? 'sensitive' : 'goals') : step === 'experience' ? (asked.reactivity ? 'goals' : 'sensitive') : 'goals')}>
+    <Shell navigation={navigation} scroll={false} onBack={() => setStep(quizOrder[quizOrder.indexOf(step) - 1] || 'goals')}>
       {quizProgress(step)}
       <Text style={[GTYPE.caption, { color: C.primary, ...GFW('700'), marginTop: SPACING.xl }]}>{t(goalOf(answers.goal).title)}</Text>
       <Text style={[styles.question, { color: C.text }]}>{t(q.title)}</Text>
@@ -1228,6 +1266,9 @@ export default function RekodScreen({ navigation }) {
 // ---------- Pieces ----------
 
 const tap = () => { Haptics.selectionAsync().catch(() => {}) }
+// The higher of her two experiences sets her starting level (Rekod v2).
+const EXP_RANK = { none: 0, some: 1, used: 2 }
+const maxExp = (a, b) => ([a, b].filter(Boolean).sort((x, y) => EXP_RANK[y] - EXP_RANK[x])[0] || 'none')
 
 const MORNING_WORDS = { cleanser: 'Cleanser', thermal: 'Thermal water', serum: 'Serum', moisturizer: 'Moisturizer', sunscreen: 'SPF 50' }
 const NIGHT_WORDS = {
@@ -1296,11 +1337,13 @@ function RoutineTabs({ routine, onOpen, paused }) {
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[GTYPE.caption, { color: C.muted, ...GFW('700'), fontSize: 11, letterSpacing: 0.6 }]}>{idx + 1} · {t(s.action).toUpperCase()}</Text>
-              <Text style={[styles.product, { color: C.text }]} numberOfLines={1}>{s.product || t('Pick a product')}</Text>
+              <Text style={[styles.product, { color: C.text }]} numberOfLines={1}>{s.doctor ? t(s.product) : s.product || t('Pick a product')}</Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                 {s.keys?.[0] ? <Text style={[styles.miniChip, { color: C.primary, backgroundColor: C.primarySoft }]}>{t(s.keys[0].name)}</Text> : null}
                 {s.days?.length ? <Text style={[styles.miniChip, { color: C.muted, backgroundColor: C.card }]}>{describeDays(s.days).split(', ').map(d => t(d)).join(', ')}</Text> : null}
-                {s.product ? <Text style={[styles.miniChip, { color: s.owned ? C.success : C.primary, backgroundColor: s.owned ? C.successSoft : C.primarySoft }]}>{s.owned ? t('✓ Yours') : t('Suggested')}</Text> : null}
+                {/* A medicine (Rekod v2): Skynkod never prescribes, she asks her doctor */}
+                {s.doctor ? <Text style={[styles.miniChip, { color: C.warning, backgroundColor: C.warningSoft }]}>{t('Ask your doctor')}</Text>
+                  : s.product ? <Text style={[styles.miniChip, { color: s.owned ? C.success : C.primary, backgroundColor: s.owned ? C.successSoft : C.primarySoft }]}>{s.owned ? t('✓ Yours') : t('Suggested')}</Text> : null}
                 {PROVEN.includes(s.action) ? <Text style={[styles.miniChip, { color: C.success, backgroundColor: C.successSoft }]}>{t('Proven')}</Text> : null}
                 {paused?.has(s.night) ? <Text style={[styles.miniChip, { color: C.warning, backgroundColor: C.warningSoft }]}>{t('Paused · 7-day plan')}</Text> : null}
               </View>
@@ -1443,12 +1486,14 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
       {s ? (
         <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: SPACING.md }}>
           <Text style={[GTYPE.overline, { color: C.primary }]}>{t(s.action)}{s.days?.length ? ` · ${describeDays(s.days).split(', ').map(d => t(d)).join(', ')}` : ''}</Text>
-          {s.product ? (
+          {s.doctor ? (
+            <Text style={[styles.miniChip, { alignSelf: 'flex-start', color: C.warning, backgroundColor: C.warningSoft }]}>{t('A medicine: only a doctor can prescribe it')}</Text>
+          ) : s.product ? (
             <Text style={[styles.miniChip, { alignSelf: 'flex-start', color: s.owned ? C.success : C.primary, backgroundColor: s.owned ? C.successSoft : C.primarySoft }]}>
               {s.owned ? t('✓ Your product') : t('Suggested for your skin')}
             </Text>
           ) : null}
-          <Text style={[styles.sheetTitle, { color: C.text }]}>{s.product || t('No product yet')}</Text>
+          <Text style={[styles.sheetTitle, { color: C.text }]}>{s.doctor ? t(s.product) : s.product || t('No product yet')}</Text>
           {s.why ? <Text style={[GTYPE.body, { color: C.textSecondary, lineHeight: 22 }]}>{tSentences(t, s.why)}</Text> : null}
           {s.tip ? <Text style={[GTYPE.caption, { color: C.textSecondary, lineHeight: 18, marginTop: SPACING.xs }]}>{tSentences(t, s.tip)}</Text> : null}
           {/* The retinol guide, where she needs it (Lita, 2026-11-10) */}
@@ -1524,7 +1569,7 @@ function StepSheet({ step: s, onClose, navigation, onOwn, onKeep, onRemove, onPi
             </View>
           ) : null}
           {s.product_id ? <RButton title="See the product" onPress={() => { onClose(); navigation.navigate('Product', { id: s.product_id }) }} /> : null}
-          {changeOpen ? (
+          {s.doctor ? null : changeOpen ? (
             <>
           {options?.length ? (
             <View style={{ gap: SPACING.sm }}>

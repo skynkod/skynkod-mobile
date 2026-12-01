@@ -14,7 +14,9 @@ import { getPausedProducts } from './paused-products'
 import { getProductReactions } from './journal-day'
 import { isRemover, removerPrefer, REMOVER_ACTION } from './removers'
 import { fitsConcern, GENTLE_CONCERNS } from './buy-advice'
-import { textureFor, planPrecautions, morningCleanse, isThermal, isRich } from './rekod-schedule'
+import { textureFor, planPrecautions, morningCleanse, isThermal, isRich, isV2 } from './rekod-schedule'
+import { planMix, amChoice, acidWant, MIX_WANT } from './rekod-mix'
+import { careFor, hiddenGauges, doctorStep } from './rekod-care'
 import { sunscreenOk, tintTip, TINT_TIP } from './sunscreen'
 import { loadState } from './cloud-state'
 import { purgeRunning } from './purge-core'
@@ -24,14 +26,14 @@ import {
   planWeeks, calmPhase, planWhy, NIGHTS, treatmentOf, nightInfo,
   rekodKey, START, isReactive, nightCounts, resting, weekPattern,
   JS_DAY, tonightNight, weekOf, checkInDue, applyCheckIn, projectRekod, introWeeks, retinoidRung,
-  pausePlan, resumePlan,
+  pausePlan, resumePlan, applyMidReview,
 } from './rekod-schedule'
 export {
   GOALS, INCOMPATIBLE, conflictWith, goalOf, goalsTitle, planWeeks,
   calmPhase, planWhy, NIGHTS, treatmentOf, nightInfo, rekodKey,
   isReactive, nightCounts, resting, weekPattern, tonightNight, weekOf,
   checkInDue, applyCheckIn, projectRekod, shiftedTo, nightOnDate, treatmentOnDate, retinolChoice,
-  RETINOID_RUNGS, retinoidRung, stepUpReady, applyStepUp, stepUpLater,
+  RETINOID_RUNGS, retinoidRung, stepUpReady, applyStepUp, stepUpLater, isV2, midReviewDue, midWeek, gentleStart,
 } from './rekod-schedule'
 
 // ---------- Choosing products ----------
@@ -90,7 +92,7 @@ const isAcceptable = (product, profile) => {
 //   1. 100% safe with the wanted active, 2. 100% safe without it (when the active
 //   is only a preference, like ceramides in a moisturizer), and only then
 //   3. the mildest "not 100% safe" one. `level` limits to 'safe' or 'acceptable'.
-const pickFrom = (candidates, profile, { want = [], wantRequired = false, avoidHarsh = false, noStrong = false, exclude = [], avoid = [], reject = null, prefer = null, strictOnly = false, level = null } = {}) => {
+const pickFrom = (candidates, profile, { want = [], wantRequired = false, avoidHarsh = false, noStrong = false, exclude = [], avoid = [], reject = null, prefer = null, strictOnly = false, level = null, v2 = false, also = [], soft = null } = {}) => {
   const skip = avoid.filter(a => !want.includes(a))
   // Lash and brow serums aren't skincare (removed from the catalogue 2026-10-25);
   // this guards future imports. An eye serum that also helps lashes stays.
@@ -101,9 +103,15 @@ const pickFrom = (candidates, profile, { want = [], wantRequired = false, avoidH
   // The active must be one of the first ingredients, not a trace.
   const withActive = want.length ? base.filter(p => has(p, want, 8)) : base
   const pools = want.length && !wantRequired ? [withActive, base] : [withActive]
+  // Rekod v2 (Lita, 2026-12-02): a product with two of the day's chosen actives comes
+  // first, then the one where the active sits higher in the list (a better dose); the
+  // texture is a bonus, not a rule; ties go to the gentlest, not the oldest product.
+  const posOf = p => Math.min(99, ...findIngredients(p).filter(f => want.includes(f.entry.id)).map(f => f.pos))
   const rank = p => (productMatch(p, profile || {}).score || 0) + (prefer && prefer(p) ? 100 : 0)
+    + (v2 ? (soft && soft(p) ? 20 : 0) + also.filter(a => !want.includes(a) && has(p, [a], 8)).length * 15 + (want.length ? Math.max(0, 8 - posOf(p)) * 2 : 0) : 0)
+  const gentleness = p => findIngredients(p).reduce((a, f) => a + (f.entry.irritancy || 0), 0)
   // Ties go to the lowest id: the same profile always gets the same product.
-  const best = list => list.map(p => ({ p, score: rank(p) })).sort((a, b) => b.score - a.score || a.p.id - b.p.id)[0]?.p || null
+  const best = list => list.map(p => ({ p, score: rank(p), irr: v2 ? gentleness(p) : 0 })).sort((a, b) => b.score - a.score || a.irr - b.irr || a.p.id - b.p.id)[0]?.p || null
   if (level !== 'acceptable') {
     for (const pool of pools) {
       const safe = best(pool.filter(p => isSafeFor(p, profile)))
@@ -133,7 +141,7 @@ const offLimits = async (userId) => {
 }
 
 // The user's own products first, then the catalogue.
-const chooser = async (userId, profile, pref = 'own') => {
+const chooser = async (userId, profile, pref = 'own', v2 = false) => {
   const banned = await offLimits(userId).catch(() => new Set())
   const allowed = p => !banned.has(String(p.id))
   const mine = pref === 'new' ? [] : (await getMyProducts(userId).catch(() => [])).filter(r => r.status !== 'to_buy' && r.product && allowed(r.product)).map(r => r.product)
@@ -145,7 +153,7 @@ const chooser = async (userId, profile, pref = 'own') => {
     // treatment and the repair), and each strong active comes once (eyes and
     // lips are their own small areas and don't count).
     const face = !categories.some(c => c === 'eye care' || c === 'lip care')
-    const o = { ...opts, exclude: opts.unique ? used : [], avoid: opts.unique && face ? [...usedActives] : [] }
+    const o = { ...opts, v2, exclude: opts.unique ? used : [], avoid: opts.unique && face ? [...usedActives] : [] }
     const ownList = mine.filter(p => categories.includes(p.category))
     const key = categories.join('|')
     // A catalogue that didn't load is an error, never "no product": an empty answer
@@ -383,24 +391,43 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
     // Rosacea, eczema, perioral dermatitis, deep spots, her treatments (rulebook section 6).
     ...planPrecautions(profile),
   }
-  const pick = await chooser(userId, profile, plan.productPref)
+  const v2 = isV2(plan)
+  const pick = await chooser(userId, profile, plan.productPref, v2)
   const gentle = { avoidHarsh: true, noStrong: true }
   // Up to 3 goals: the first one sets the plan's pace, all of them choose the actives.
   const goals = plan.goals?.length ? plan.goals : [plan.goal]
   const union = lists => [...new Set(lists.flat().filter(Boolean))]
+  const simple = plan.maintenance && plan.maintenanceMode === 'simple'
+  // Red, inflamed spots: benzoyl peroxide on the spots, the dermatologists' first choice (AAD).
+  // Not with a prescribed treatment, deep spots waiting for a dermatologist, or perioral dermatitis.
+  // Chosen first: the gauges (v2) plan the whole day around it.
+  const inflamed = (profile.acne_types || []).includes('Inflammatory') && !plan.fragile && !plan.cystic && !plan.perioral && !simple
+  const spotProduct = inflamed ? await pick(['serum', 'exfoliant', 'moisturizer'], { want: ['benzoyl'], wantRequired: true, unique: true, strictOnly: true }) : null
+  plan.inflamed = !!spotProduct
+  // v2: every issue she ticked counts a little in the gauges, and gets its own care (rekod-care.js).
+  if (v2) plan.hidden = hiddenGauges(profile, goals)
+  const care = v2 ? careFor(profile) : null
+  // v2: what the gauges chose for the whole day (rekod-mix.js).
+  const mix = v2 ? planMix(plan) : null
   // Pure vitamin C (ascorbic acid) stings sensitive and reactive skin: a gentler
   // derivative (ascorbyl glucoside, tetrahexyldecyl ascorbate…) or niacinamide
   // instead (systematic review, JCAD 2025; Lita, 2026-10-27).
-  const amWant = plan.sensitive
+  const amWantV1 = plan.sensitive
     ? union([...goals.map(g => morningSerum[g]).flat(), 'niacinamide'])
     : union(goals.map(g => morningSerum[g]))
+  // v2: the morning serum the gauges chose; azelaic acid isn't both the night and the morning.
+  const amPick = v2 ? amChoice(plan, treatmentOf(plan) === 'azelaic') : null
+  const amWant = v2 ? MIX_WANT[amPick] : amWantV1
   const moistWant = goals.some(g => g === 'calm' || g === 'hydration') ? ['ceramides'] : []
   // Pregnancy: no salicylic acid; a gentle AHA instead, so acne still gets an exfoliation night (audit 2).
   // Antibiotics by mouth make the skin burn faster: gentle acids only (rulebook X6).
-  const exWant = plan.sensitive || plan.deep || plan.menopause || plan.photosensitive ? ['mandelic', 'pha', 'lactic'] : plan.pregnant ? ['mandelic', 'lactic', 'glycolic'] : goals.some(g => g === 'clear' || g === 'pores') ? ['salicylic'] : ['glycolic', 'lactic']
+  const exWantV1 = plan.sensitive || plan.deep || plan.menopause || plan.photosensitive ? ['mandelic', 'pha', 'lactic'] : plan.pregnant ? ['mandelic', 'lactic', 'glycolic'] : goals.some(g => g === 'clear' || g === 'pores') ? ['salicylic'] : ['glycolic', 'lactic']
   const repairBase = union(goals.map(g => repairFor[g])).length ? union(goals.map(g => repairFor[g])) : ['ceramides', 'panthenol', 'centella', 'peptides']
   // Red marks after spots: tranexamic acid first (systematic review 2022; Lita, 2026-10-27).
-  const repairWant = profile.redMarks ? union([['txa'], repairBase]) : repairBase
+  const repairWantV1 = profile.redMarks ? union([['txa'], repairBase]) : repairBase
+  const exWant = v2 ? acidWant(plan) : exWantV1
+  // v2: the repair serum the gauges chose; red marks after spots still bring tranexamic acid first.
+  const repairWant = v2 ? (profile.redMarks ? union([['txa'], MIX_WANT[mix.repair]]) : MIX_WANT[mix.repair]) : repairWantV1
   // SPF 50 from the name ("SPF 50", "50+", "SPF50"), never "150 ml".
   const spf50 = p => /spf\s?50|\b50\s?\+|\bspf\s?50\+?/i.test(p.name || '')
 
@@ -409,7 +436,7 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   // Rekod's mornings always end with sunscreen: a remover every evening (Lita, 2026-10-25).
   const remover = await pick(['cleanser'], { ...gentle, unique: true, reject: p => !isRemover(p), prefer: removerPrefer(profile) })
   // unique: the repair step never repeats the day cream.
-  const moisturizer = await pick(['moisturizer'], { ...gentle, want: moistWant, unique: true, prefer: textureFor(profile) })
+  const moisturizer = await pick(['moisturizer'], v2 ? { ...gentle, want: moistWant, unique: true, soft: textureFor(profile) } : { ...gentle, want: moistWant, unique: true, prefer: textureFor(profile) })
   // SPF 30 at least, with UVA protection (rulebook B2).
   const sunscreen = await pick(['sunscreen'], plan.sensitive ? { ...gentle, want: ['zincoxide', 'titanium'], prefer: spf50, reject: p => !sunscreenOk(p) } : { ...gentle, prefer: spf50, reject: p => !sunscreenOk(p) })
   // Eyes (essential, Lita 2026-10-24): peptides every day; lips: an SPF balm by day.
@@ -441,7 +468,10 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   // Never a hidden retinoid in the exfoliant ("AHA + retinol"): it would add retinol on
   // acid nights (audit 2026-12-02). Nor an acid in the retinoid, for the same reason.
   const hasRetinoid = p => has(p, ['retinol']) || /retin(ol|al|oid)|bakuchiol/i.test(p.name || '')
-  const exfoliant = await pick(['exfoliant', 'toner', 'serum'], { want: exWant, wantRequired: true, unique: true, prefer: p => p.category === 'exfoliant', reject: plan.experience === 'used' && !plan.sensitive && !plan.deep ? hasRetinoid : p => hasRetinoid(p) || tooStrongAcid(p) })
+  const exOpts = { wantRequired: true, unique: true, prefer: p => p.category === 'exfoliant', reject: plan.experience === 'used' && !plan.sensitive && !plan.deep ? hasRetinoid : p => hasRetinoid(p) || tooStrongAcid(p) }
+  // v2: the acid the gauges chose; with no safe product for it, the acids the rules allowed before.
+  const exfoliant = (await pick(['exfoliant', 'toner', 'serum'], { ...exOpts, want: exWant }))
+    || (v2 && mix.acid ? await pick(['exfoliant', 'toner', 'serum'], { ...exOpts, want: exWantV1 }) : null)
   // Reactive conditions start with azelaic acid; a retinoid only after 4 calm weeks.
   const retinoidWant = { azelaic: ['azelaic'], gentle: ['bakuchiol', 'peptides'], retinol: ['retinol'] }[treatmentOf(plan)]
   // A low retinol: 0.1–0.2%, a starter or an emulsion (rules, section 3).
@@ -456,24 +486,21 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   // A strong step with no safe product: its nights become repair nights, so the
   // calendar never shows a night with nothing to do.
   plan.missing = [!exfoliant && 'exfoliation', !retinoid && 'retinoid'].filter(Boolean)
-  const simple = plan.maintenance && plan.maintenanceMode === 'simple'
-  // Red, inflamed spots: benzoyl peroxide on the spots, the dermatologists' first choice (AAD).
-  // Not with a prescribed treatment, deep spots waiting for a dermatologist, or perioral dermatitis.
-  const inflamed = (profile.acne_types || []).includes('Inflammatory') && !plan.fragile && !plan.cystic && !plan.perioral && !simple
-  const spotProduct = inflamed ? await pick(['serum', 'exfoliant', 'moisturizer'], { want: ['benzoyl'], wantRequired: true, unique: true, strictOnly: true }) : null
   // What the week holds decides when each active comes in (one every 2 weeks, rulebook R1).
-  plan.inflamed = !!spotProduct
-  plan.vitc = !plan.perioral && !simple && amWant.includes('vitaminc')
+  plan.vitc = !plan.perioral && !simple && (v2 ? ['vitc', 'amAzelaic'].includes(amPick) : amWant.includes('vitaminc'))
   const week = weekPattern(plan)
   const daysFor = night => week.map((n, i) => (n === night ? JS_DAY[i] : null)).filter(d => d !== null)
   const intro = introWeeks(plan)
   const nowWeek = weekOf(plan)
 
-  // Vitamin C waits its turn: meanwhile the serum is a gentle one.
-  const gentleAm = amWant.filter(x => x !== 'vitaminc')
-  const amWantNow = !plan.vitc || nowWeek >= intro.vitc ? amWant : gentleAm.length ? gentleAm : ['hyaluronic', 'niacinamide']
+  // Vitamin C (v2: or morning azelaic acid) waits its turn: meanwhile the serum is a gentle one.
+  const gentleAm = amWant.filter(x => x !== 'vitaminc' && x !== 'azelaic')
+  const amWantNow = !plan.vitc || nowWeek >= (v2 ? intro.am : intro.vitc) ? amWant : gentleAm.length ? gentleAm : ['hyaluronic', 'niacinamide']
   // Perioral dermatitis: only cleanser, a light cream and SPF (rulebook M3).
-  const amSerum = plan.perioral || simple ? null : await pick(['serum', 'toner'], { ...gentle, want: amWantNow, wantRequired: true, unique: true, reject: p => isThermal(p) || (plan.sensitive && pureVitC(p)) })
+  const amOpts = { ...gentle, noStrong: !amWantNow.includes('azelaic'), wantRequired: true, unique: true, also: v2 ? amWantV1 : [], reject: p => isThermal(p) || (plan.sensitive && pureVitC(p)) || (amWantNow.includes('azelaic') && (hasRetinoid(p) || has(p, ['glycolic', 'salicylic', 'lactic', 'mandelic'], 12))) }
+  // v2: the serum the gauges chose; with no safe product for it, the goals' usual serums.
+  const amSerum = plan.perioral || simple ? null : (await pick(['serum', 'toner'], { ...amOpts, want: amWantNow }))
+    || (v2 ? await pick(['serum', 'toner'], { ...amOpts, noStrong: true, want: plan.vitc && nowWeek < intro.am ? ['hyaluronic', 'niacinamide'] : amWantV1 }) : null)
   const thermal = morningCleanse(profile) ? null : await pick(['toner'], { ...gentle, reject: p => !isThermal(p) })
   const morning = [
     morningCleanse(profile) ? stepFrom('cleanser', 'Cleanse', cleanser, { cats: ['cleanser'] }) : thermalStep(thermal),
@@ -485,7 +512,9 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   ].filter(Boolean)
 
   // A serum first: a second cream on the same night isn't a repair step (audit 2).
-  const repair = simple ? null : await pick(['serum', 'moisturizer'], { ...gentle, want: repairWant, wantRequired: true, unique: true, prefer: p => p.category === 'serum' })
+  const repairOpts = { ...gentle, wantRequired: true, unique: true, prefer: p => p.category === 'serum' }
+  const repair = simple ? null : (await pick(['serum', 'moisturizer'], { ...repairOpts, want: repairWant }))
+    || (v2 ? await pick(['serum', 'moisturizer'], { ...repairOpts, want: repairWantV1 }) : null)
   // Eyes at night: no separate retinol eye cream. The face retinol goes around the
   // eyes too, so one product does it all (Lita, 2026-11-10); her eye cream every night.
   const eyesRetinolOk = retinoidWant[0] === 'retinol' && !plan.sensitive && !simple
@@ -510,9 +539,21 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
   const spotNights = [...daysFor('repair'), ...daysFor('reset')].sort()
   const spotTreatment = spotProduct && nowWeek >= intro.benzoyl && spotNights.length ? spotProduct : null
 
+  // v2 care (Lita, 2026-12-02): a product Skynkod may choose for an issue (an antifungal
+  // wash for fungal acne), on gentle evenings; and the medicines to ask a doctor about.
+  const careNights = [...daysFor('reset'), ...daysFor('repair')]
+  const careProducts = []
+  for (const c of care?.products || []) {
+    if (simple || plan.perioral) continue
+    const found = await pick(c.cats, { want: c.want, wantRequired: true, unique: true })
+    if (found) careProducts.push(stepFrom(c.key, c.action, found, { days: careNights.slice(0, c.nights).sort(), night: c.key, cats: c.cats, tip: c.tip }, c.want))
+  }
+  const doctorSteps = (care?.doctor || []).map(doctorStep)
   const evening = [
     remover && stepFrom('remover', REMOVER_ACTION, remover, { cats: ['cleanser'] }),
     stepFrom('cleanser', 'Cleanse', cleanser, { cats: ['cleanser'] }),
+    ...careProducts,
+    ...doctorSteps,
     daysFor('exfoliation').length && exfoliant && stepFrom('exfoliant', 'Exfoliate', exfoliant, { days: daysFor('exfoliation'), night: 'exfoliation', cats: ['exfoliant', 'toner', 'serum'], ...(profile.skin_type === 'Combination' && exWant.includes('salicylic') ? { tip: ZONE_T_TIP } : {}) }, exWant),
     daysFor('retinoid').length && retinoid && stepFrom('treatment', retinoidWant[0] === 'azelaic' ? 'Azelaic acid' : retinoidWant[0] === 'retinol' ? (isRetinal(retinoid.product) ? 'Retinal' : 'Retinol') : 'Gentle treatment', retinoid, withTip({ days: daysFor('retinoid'), night: 'retinoid', cats: ['serum', 'moisturizer'] }, retinoidWant[0] === 'retinol' && retinoidAreasTip(eyesRetinolOk, lipsHealthy)), retinoidWant),
     daysFor('repair').length && repair && stepFrom('serum', 'Repair', repair, { days: daysFor('repair'), night: 'repair', cats: ['serum', 'moisturizer'] }, repairWant),
@@ -529,13 +570,20 @@ export const buildRekodRoutine = async (userId, basePlan, givenProfile) => {
     !simple && maskDays.length && isMask(lipMask) && stepFrom('lipmask', 'Lip mask', lipMask, { days: maskDays, night: 'lip-mask', cats: ['lip care'], ...OPTIONAL_STEP }),
   ].filter(Boolean)
 
+  // v2: what a doctor can do (procedures), said on the step it belongs to.
+  const TIP_AT = { serum: 'evening', treatment: 'evening', sunscreen: 'morning', moisturizer: 'morning', eye: 'morning' }
+  for (const tip of care?.tips || []) {
+    const list = TIP_AT[tip.step] === 'morning' ? morning : evening
+    const i = list.findIndex(st => st && st.key === tip.step)
+    if (i >= 0) list[i] = withTip(list[i], tip.text)
+  }
   // Her own decisions about flagged steps: removed ones stay out, accepted ones
   // stop asking (the explanation stays).
   const decide = period => list => list
     .filter(st => !(plan.removed || []).includes(stepId(period, st)))
     .map(st => ((plan.accepted || []).includes(stepId(period, st)) ? { ...st, accepted: true } : st))
   // `flags`: what the plan must remember so Home, Koda and the calendar say the same thing.
-  return { morning: decide('morning')(morning), evening: decide('evening')(evening), flags: { reactive: plan.reactive, fragile: plan.fragile, sensitive: plan.sensitive, pregnant: plan.pregnant, young: plan.young, deep: plan.deep, menopause: plan.menopause, ...planPrecautions(profile), inflamed: plan.inflamed, vitc: plan.vitc, missing: plan.missing, builtKey: rekodKey(plan) } }
+  return { morning: decide('morning')(morning), evening: decide('evening')(evening), flags: { reactive: plan.reactive, fragile: plan.fragile, sensitive: plan.sensitive, pregnant: plan.pregnant, young: plan.young, deep: plan.deep, menopause: plan.menopause, ...planPrecautions(profile), inflamed: plan.inflamed, vitc: plan.vitc, missing: plan.missing, ...(v2 ? { hidden: plan.hidden } : {}), builtKey: rekodKey(plan) } }
 }
 
 // ---------- Changing one product ----------
@@ -681,7 +729,7 @@ export const refreshRekodRoutine = async (userId, plan) => {
   // The plan remembers what the routine was built for (treatment, missing steps, week).
   const kept = { ...plan, ...flags, ...fresh.flags }
   // Every flag the calendar reads (Home, reminders) is saved when it changes.
-  const KEYS = ['reactive', 'fragile', 'sensitive', 'pregnant', 'missing', 'builtKey', 'rosacea', 'eczema', 'perioral', 'retinolOk', 'cystic', 'deepStart', 'inflamed', 'vitc']
+  const KEYS = ['reactive', 'fragile', 'sensitive', 'pregnant', 'missing', 'builtKey', 'rosacea', 'eczema', 'perioral', 'retinolOk', 'cystic', 'deepStart', 'inflamed', 'vitc', 'hidden']
   if (JSON.stringify(KEYS.map(k => plan[k])) !== JSON.stringify(KEYS.map(k => kept[k]))) await saveRekodPlan(userId, kept)
   const saved = await currentRoutine(userId)
   const out = {}
@@ -715,6 +763,12 @@ export const patternFromRoutine = (eveningSteps = []) => JS_DAY.map(day => {
   return ['exfoliation', 'retinoid', 'repair'].find(n => tonight.includes(n)) || 'reset'
 })
 
+// Rekod v2: does she already own a retinoid or an exfoliating acid (My products, not "To buy")?
+export const ownActives = async (userId) => {
+  const mine = (await getMyProducts(userId)).filter(r => r.status !== 'to_buy' && r.product).map(r => r.product)
+  return { ret: mine.some(p => has(p, ['retinol']) || /retin(ol|al)/i.test(p.name || '')), acid: mine.some(p => has(p, ['glycolic', 'salicylic', 'lactic', 'mandelic'], 12)) }
+}
+
 // ---------- Saving ----------
 
 export const getRekodPlan = async (userId) => {
@@ -739,7 +793,11 @@ export const startRekod = async (userId, answers, givenProfile) => {
     sensitiveAnswer: !!answers.sensitive,
     reactive: isReactive(profile),
     experience: answers.experience,
-    priority: answers.priority || null,
+    // Rekod v2 (Lita, 2026-12-02): the gauges, and her experience active by active.
+    algo: 2,
+    retExp: answers.retExp || null,
+    acidExp: answers.acidExp || null,
+    priority: null,
     // 'own': her products first when they suit her skin · 'new': suggestions only.
     productPref: answers.productPref || 'own',
     level: START[answers.experience] ?? 0,
@@ -810,12 +868,21 @@ export const eveningsDone = async (userId, plan, now = new Date()) => {
 }
 
 // After a weekly check-in: new level, new evening days.
-export const recordCheckIn = async (userId, plan, answer, profile) => {
-  const next = applyCheckIn(plan, answer, new Date(), { hold: await isPurgingNow(userId), eveningsDone: answer === 'good' ? await eveningsDone(userId, plan) : null })
+// v1 plans move to v2 here, once, with a gentle sentence (`refined`). `mid`: the halfway answers.
+export const recordCheckIn = async (userId, plan, answer, profile, mid = null) => {
+  const moved = isV2(plan) ? plan : { ...plan, algo: 2, refined: true, priority: null }
+  const regular = mid ? await regularityOf(userId, plan).then(r => r >= 0.6, () => true) : true
+  const base = mid ? applyMidReview(moved, mid, regular) : moved
+  const next = applyCheckIn(base, answer, new Date(), { hold: await isPurgingNow(userId), eveningsDone: answer === 'good' ? await eveningsDone(userId, plan) : null })
   const routine = await buildRekodRoutine(userId, next, profile)
-  routine.evening = await keepOwnProducts(routine.evening, (await currentRoutine(userId)).evening, profile || await loadProfile(userId).catch(() => null))
-  const res = await saveRoutine(userId, 'evening', routine.evening)
-  if (!res.success) throw new Error(res.error)
+  const saved = await currentRoutine(userId)
+  const checkProfile = profile || await loadProfile(userId).catch(() => null)
+  // The evening changes every week; the morning too when v2 starts or the halfway review moves the gauges.
+  for (const type of moved !== plan || mid ? ['morning', 'evening'] : ['evening']) {
+    routine[type] = await keepOwnProducts(routine[type], saved[type], checkProfile)
+    const res = await saveRoutine(userId, type, routine[type])
+    if (!res.success) throw new Error(res.error)
+  }
   Object.assign(next, routine.flags)
   await saveRekodPlan(userId, next)
   return { plan: next, routine }

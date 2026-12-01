@@ -551,7 +551,10 @@ export default function TodayScreen({ navigation, route }) {
             <Text style={[GTYPE.caption, { color: colors.muted, marginBottom: SPACING.xs }]}>{t('On your face and neck, then your eyes and lips.')}</Text>
             {stepsOf(period).map((s, i) => { const ticked = !!done[period][tickOf(period, s)]; return (
               <View key={`${s.key}-${i}`} style={[styles.stepRow, { borderTopColor: colors.border }]}>
-                {s.product ? (
+                {/* A medicine to ask a doctor about (Rekod v2): nothing to tick */}
+                {s.doctor ? (
+                  <View style={styles.check}><Ionicons name="medkit-outline" size={14} color={colors.muted} /></View>
+                ) : s.product ? (
                   <Pressable onPress={() => toggle(period, tickOf(period, s))} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: ticked }}
                     style={[styles.check, { borderColor: ticked ? colors.primary : colors.border, backgroundColor: ticked ? colors.primary : 'transparent' }]}>
                     {ticked ? <Ionicons name="checkmark" size={14} color={colors.onPrimary} /> : null}
@@ -563,7 +566,7 @@ export default function TodayScreen({ navigation, route }) {
                 <Pressable onPress={() => (s.product_id ? navigation.navigate('Product', { id: s.product_id })
                   : !s.product && navigation.navigate('RoutineBuilder', { period, startedAt: Date.now(), editSteps: withEssentials(period) }))} style={{ flex: 1 }}>
                   <Text style={[GTYPE.caption, { color: colors.muted, ...GFW('700') }]}>{t(s.action)}{s.optional ? ` · ${t(s.optionalNote || 'on evenings you wear makeup')}` : ''}</Text>
-                  <Text style={[GTYPE.body, { color: s.product_id ? colors.primary : colors.text, textDecorationLine: ticked ? 'line-through' : 'none' }]} numberOfLines={1}>{s.product || t('Pick a product')}</Text>
+                  <Text style={[GTYPE.body, { color: s.product_id ? colors.primary : colors.text, textDecorationLine: ticked ? 'line-through' : 'none' }]} numberOfLines={1}>{s.doctor ? t(s.product) : s.product || t('Pick a product')}</Text>
                   {s.rx && s.issues?.length ? <Text style={[GTYPE.caption, { color: s.issues[0].level === 'avoid' ? colors.warning : colors.muted }]}>{t(s.issues[0].text)}</Text> : null}
                 </Pressable>
               </View>

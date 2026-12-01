@@ -129,11 +129,11 @@ Matin : nettoyant → crème → SPF. Soir : démaquillant → nettoyant → cr�
 
 | # | Règle | Preuve | Code |
 |---|---|---|---|
-| R1 | **Un seul nouvel actif fort à la fois**, 2 semaines d'écart, le plus utile d'abord : le soir Traitement (semaine 1), puis le peroxyde de benzoyle s'il y a des boutons rouges, puis la vitamine C, puis l'exfoliation. Les soins doux (niacinamide, peptides, acide hyaluronique) ne comptent pas. Ses 2 premières semaines, l'exfoliation prend la place d'un soir Traitement. | 🟡 pratique courante | ✅ |
+| R1 | **Un seul nouvel actif fort à la fois**, 2 semaines d'écart. **Rekod v2 (2026-12-02)** : l'ordre n'est plus le même pour tout le monde. D'abord l'actif le mieux prouvé pour son 1er objectif, puis celui qui remplit le plus les jauges encore vides (section 4 bis). Une débutante ne commence jamais par un acide. Les soins doux (niacinamide, peptides, acide hyaluronique) ne comptent pas. Les 2 premières semaines de l'exfoliation, elle prend la place d'un soir Traitement ; les 2 premières semaines du traitement, 2 soirs au maximum. | 🟡 pratique courante | ✅ |
 | R2 | Rétinoïde : 2 soirs par semaine au départ, puis plus souvent si tout va bien. Au moins 2 semaines à chaque palier. | 🟡 fiches AAD | ✅ |
 | R3 | Rétinoïde : une noisette pour tout le visage, sur peau sèche, crème par-dessus ; éviter le coin des yeux, du nez et de la bouche. | 🟡 fiches AAD | ✅ (guide d'application) |
 | R4 | Point de départ (Lita, 2026-11-10) : peau sensible → rétinol faible (0,1–0,2 %) ; peau non sensible, même débutante → rétinal doux ; habituée aux rétinoïdes → rétinal plus fort. Voir R14. | 🔵 Fluhr 1999 (rétinal aussi doux que le rétinol), Creidi 1998 · ⚪ (aucune étude chez des débutantes) | ✅ |
-| R5 | Acide exfoliant : pas avant la semaine 3 ; 2 soirs maximum (1 pour une peau sensible). Peelings et acides à 15 % ou plus seulement pour une peau habituée. | 🔵 Kornhauser · ⚪ | ✅ |
+| R5 | Acide exfoliant : jamais au tout début pour une débutante (ses 2 premières semaines n'ont aucun soir d'acide) ; 2 soirs maximum (1 pour une peau sensible). Peelings et acides à 15 % ou plus seulement pour une peau habituée. **v2** : l'expérience est demandée actif par actif (rétinol, acides) ; une peau habituée au rétinol mais pas aux acides monte plus lentement sur les acides. Un rétinol ou un acide dans « Mes produits » compte comme « un peu ». | 🔵 Kornhauser · ⚪ | ✅ |
 | R6 | Jamais un rétinoïde et un acide exfoliant le même soir, ni deux soirs de suite. | 🟡 Idriss, Bowe | ✅ |
 | R7 | Peroxyde de benzoyle : jamais en même temps que la trétinoïne classique (on sépare matin et soir, ou on change de soir). L'adapalène le supporte. | 🔵 études de stabilité | ✅ (soirs Réparation et Reset) |
 | R8 | Bilan chaque semaine. « Un peu » : on reste au même palier et un soir actif devient un soir Reset. « Beaucoup » : une semaine de repos, puis un palier plus bas. Gonflement, plaques qui suintent ou réaction qui s'étend : on arrête et on consulte. | 🟡 fiches AAD | ✅ |
@@ -159,6 +159,75 @@ Les soirs tournent : **Exfoliation**, **Traitement** (rétinol, acide azélaïqu
 | S5 | Le planning lui-même n'a pas d'essai clinique : on ne le présente jamais comme « prouvé ». | 🟡 | ✅ |
 
 ---
+
+## 4 bis. Rekod v2 : l'algorithme des jauges (Lita, 2026-12-02)
+
+Détail et exemples : `design/algorithme-rekod-v2.md`. Code : `utils/rekod-mix.js`.
+
+- **Une jauge par objectif.** Chaque actif remplit plusieurs jauges, selon le tableau des preuves ci-dessous. Une preuve forte compte bien plus qu'une preuve faible : 3 → 3, 2 → 1,3, 1 → 0,3.
+- **Toute la journée d'un coup** : le sérum du matin, les soirs Traitement, les soirs Exfoliation, le sérum Réparation et le peroxyde de benzoyle. Une jauge pleine se remplit de moins en moins : le moteur va donc remplir les jauges vides, et le matin complète le soir.
+- **L'ordre des objectifs** compte, avec un poids de 1 / 0,75 / 0,55. Un bonus est donné à chaque objectif « vraiment traité ».
+- **Les problématiques cochées à l'inscription** qui ne sont pas des objectifs comptent un peu (0,35).
+- **Une zone très marquée au Dekod du jour 0** (note 6 ou plus) agrandit sa jauge de 30 %.
+- **Le coût d'irritation** compte davantage pour une peau sensible. À efficacité égale, le plus doux gagne.
+- **Toutes les règles de sécurité des sections 3, 4 et 6 s'appliquent avant et après**, sans changement. 3 actifs forts au maximum (2 pour une peau sensible) ; l'acide azélaïque du matin en est un. Le peroxyde de benzoyle est toujours là en cas de boutons rouges. L'acide azélaïque jamais deux fois par jour.
+- **L'acide azélaïque peut aller le matin** (usage classique). Ça libère les soirs pour le rétinol.
+- **La question « Plus de rétinol / plus d'exfoliation » est supprimée** : ce sont les objectifs qui décident.
+- **La phase douce du début s'ajoute à la durée** au lieu de la raccourcir. Elle concerne la peau apaisée, ou l'acide azélaïque avant le rétinol. Exemple : Apaisée + Anti-âge = 16 semaines.
+- **Bilan à mi-parcours** (dans le bilan de la semaine) : objectif par objectif.
+  - « Pareil » alors qu'elle est régulière : la jauge de cet objectif est agrandie de 50 %.
+  - « Pire » : conseil de voir un ou une dermatologue.
+- **Les programmes commencés avant la v2** y passent à leur prochain bilan de la semaine, avec une phrase.
+- **Les produits** : un produit qui contient deux des actifs choisis passe devant ; un actif plus haut dans la liste d'ingrédients (meilleure dose) aussi. La texture devient un bonus. À égalité, le plus doux gagne.
+
+**Tableau des preuves, à relire par la dermatologue** (0 à 3 ; Boutons / Anti-âge / Taches / Éclat / Pores / Apaisée / Hydratée) :
+
+| Actif | Bou. | Anti-âge | Taches | Éclat | Pores | Apaisée | Hydr. |
+|---|---|---|---|---|---|---|---|
+| Rétinoïde | 3 | 3 | 2 | 2 | 2 | | |
+| Acide azélaïque (soir ou matin) | 2 | | 3 | 1 | 1 | 2 | |
+| BHA | 2 | | 1 | 1 | 3 | | |
+| AHA / acides doux | 1 | 1 | 2 | 3 | 1 | | |
+| Peroxyde de benzoyle | 3 | | | | | | |
+| Vitamine C | | 2 | 2 | 3 | | | |
+| Niacinamide | 1 | 1 | 2 | 1 | 2 | 2 | |
+| Acide tranexamique | | | 3 | | | | |
+| Arbutine | | | 2 | | | | |
+| Céramides | | | | | | 3 | 3 |
+| Acide hyaluronique | | | | | | | 3 |
+| Centella | | | | | | 2 | 1 |
+| Peptides | | 1 | | | | | |
+| SPF (toujours) | | 2 | 3 | | | | |
+
+## 4 ter. Les soins par problématique (Lita, 2026-12-02)
+
+Code : `utils/rekod-care.js`. **Un médicament n'est jamais choisi par Skynkod.** Il apparaît dans sa routine du soir comme « À demander à ton médecin », sans produit, sans case à cocher, avec la phrase « Skynkod n'est pas médecin ». Quand son médecin le lui prescrit et qu'elle l'ajoute à ses traitements, cette étape disparaît, et son traitement devient une étape « Ton traitement ».
+
+| Problématique | Ce que Skynkod peut choisir | Médicament à demander au médecin | Conseil du médecin (sur une étape) |
+|---|---|---|---|
+| Acné fongique | Soin lavant au **soufre** ou au **zinc pyrithione**, 3 soirs doux, 2 à 3 min puis rincer | **Kétoconazole** | — |
+| Dermatite séborrhéique | Le même soin lavant | **Kétoconazole** | — |
+| Rosacée | Acide azélaïque (déjà) | Métronidazole, ivermectine | — |
+| Dermatite péri-orale | Routine minimale (déjà) | Traitement prescrit ; arrêter la cortisone sur le visage | — |
+| Acné hormonale | Jauge Boutons | Traitement hormonal (certaines pilules, spironolactone) | — |
+| Boutons profonds (kystes) | Routine douce (déjà) | Traitement sur ordonnance, dermatologue rapidement | — |
+| Mélasma | Jauge Taches, SPF teinté conseillé | Crèmes ou comprimés sur ordonnance | — |
+| Eczéma | Barrière (déjà) | Crème anti-inflammatoire si ça ne se calme pas en 2 semaines | — |
+| Psoriasis | Douceur (déjà) | Traitement choisi par le médecin | — |
+| Marques rouges après boutons | Acide tranexamique (déjà) | — | Laser vasculaire |
+| Petits vaisseaux | Jauge Apaisée | — | Chaleur, alcool ; laser |
+| Cicatrices d'acné | Jauge Éclat | — | Microneedling, laser |
+| Cicatrices en relief | — | — | Gel ou feuille de silicone ; dermatologue |
+| Petites bosses jaunâtres | — | — | Le ou la dermatologue peut les enlever |
+| Relâchement, perte de volume | Jauge Anti-âge | — | Une crème ne remonte pas, un médecin peut aider |
+| Réactions aux produits | — | — | Tests épicutanés chez le ou la dermatologue |
+| Grains de milium | Crème des yeux légère (déjà) | — | Le ou la dermatologue peut les enlever ; ne jamais presser |
+| Peau grasse, pores, points noirs | Jauge Pores ; nettoyant le matin (B4) | — | — |
+| Peau sèche, déshydratée, cou sec | Jauge Hydratée ; crème riche (B6) | — | — |
+| Teint terne, texture | Jauge Éclat | — | — |
+| Taches, soleil | Jauge Taches (et Anti-âge pour les dégâts du soleil) | — | — |
+
+Les autres problématiques (yeux, lèvres, cou) gardent leurs règles Y1 à Y17.
 
 ## 5. Par préoccupation
 

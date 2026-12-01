@@ -271,7 +271,8 @@ function RoutinesScreenInner({ route, navigation }) {
                       : t('How do I get the most out of {product} in my {period} routine?', { product: productsById[step.product_id].name, period: t(tab === 'morning' ? 'morning' : 'evening') })} />
                 ) : null}
                 {/* Her prescribed treatment: her doctor's times, and any alert (rulebook section 6). */}
-                {step.rx ? (
+                {/* A medicine to ask a doctor about (Rekod v2): why, never a product to buy */}
+                {step.rx || step.doctor ? (
                   <View style={{ marginTop: SPACING.xs, gap: 4 }}>
                     {Array.isArray(step.days) && step.days.length ? <Text style={[GTYPE.caption, { color: colors.muted }]}>{describeDays(step.days).split(', ').map(d => t(d)).join(', ')}</Text> : null}
                     {(step.issues || []).map(issue => (

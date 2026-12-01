@@ -1,5 +1,11 @@
 // Rekod's goals, week rhythm, check-ins and forecast: pure rules, no phone
 // APIs, so tests/rekod.test.mjs can check every combination.
+// Rekod v2 (Lita, 2026-12-02): plans with `algo: 2` take their nights, their
+// treatment and the order of their actives from the gauges (rekod-mix.js); the
+// safety rules below still apply on top, unchanged. Older plans keep v1 until
+// their next weekly check-in moves them over.
+import { planMix, mixCounts } from './rekod-mix'
+export const isV2 = plan => plan?.algo === 2
 
 // ---------- Goals ----------
 
@@ -31,8 +37,14 @@ export const planWeeks = (plan) => {
   const goals = goalsOf(plan)
   let weeks = Math.max(...goals.map(g => goalOf(g).weeks))
   if (goals.length === 1 && goals[0] === 'calm' && plan.sensitive) weeks = 6
+  // v2: the 4 gentle weeks first (calm skin, or azelaic acid before retinol) add to
+  // the programme instead of eating into the other goals' time (Lita, 2026-12-02).
+  if (isV2(plan) && gentleStart(plan)) weeks = Math.max(...goals.filter(g => !GENTLE_GOALS.includes(g)).map(g => goalOf(g).weeks)) + 4
   return weeks + (plan.extraWeeks || 0)
 }
+// v2: a programme whose first 4 weeks are gentle before its actives (rulebook D2, M1, P1).
+export const gentleStart = plan => !goalsOf(plan).every(g => GENTLE_GOALS.includes(g))
+  && (goalsOf(plan).includes('calm') || ((plan.reactive || plan.deepStart) && !(plan.rosacea && !plan.retinolOk) && !plan.pregnant))
 // With "Calm skin", the barrier comes first: calm rules for the first 4 weeks
 // (the whole plan, extensions and maintenance included, when calm is the only
 // goal or comes with hydration only: neither ever needs retinol or acids, audit 2026-12-02).
@@ -65,7 +77,9 @@ export const NIGHTS = {
 // Rosacea: azelaic acid for the whole plan, retinol only if her dermatologist agreed (rulebook M1).
 // Pregnancy: azelaic acid, the best-studied active then (G2). A deeper skin tone
 // with breakouts or marks: azelaic acid for 4 weeks, then retinol (D2).
-export const treatmentOf = (plan, now = new Date()) => (calmPhase(plan, now) || ((plan.reactive || plan.deepStart) && weekOf(plan, now) < 5) || (plan.rosacea && !plan.retinolOk) || plan.pregnant ? 'azelaic' : plan.young ? 'gentle' : 'retinol')
+export const treatmentOf = (plan, now = new Date()) => (calmPhase(plan, now) || ((plan.reactive || plan.deepStart) && weekOf(plan, now) < 5) || (plan.rosacea && !plan.retinolOk) || plan.pregnant ? 'azelaic' : plan.young ? 'gentle'
+  // v2: when retinol is allowed, the gauges may still choose azelaic acid (dark spots alone, for example).
+  : isV2(plan) && planMix(plan).treat === 'azelaic' ? 'azelaic' : 'retinol')
 const TREATMENT_NIGHT = {
   azelaic: { label: 'Azelaic acid night', short: 'Azelaic acid', name: 'azelaic acid' },
   gentle: { label: 'Gentle treatment night', short: 'Treatment', name: 'a gentle treatment' },
@@ -81,7 +95,9 @@ export const nightInfo = (plan, night, now = new Date()) => (night === 'retinoid
 // r5 (2026-11-10): retinol down to the neck, Lita's big lip tip (glycolic + panthenol).
 // r6 (2026-11-11): the glycolic tip replaces the lip scrub; one short retinol sentence.
 // The retinoid rung (g) is part of it: a step up rebuilds the routine with the new product.
-export const rekodKey = (plan, now = new Date()) => `${weekPattern(plan).join(',')}|${treatmentOf(plan, now)}|${resting(plan, now) ? 'rest' : ''}|i${introStage(plan, now)}|g${retinoidRung(plan)}|r6`
+// v2: the gauges' choices are part of it, so a new choice (a mid-programme boost) rebuilds the routine.
+const mixKey = plan => (isV2(plan) ? (({ treat, acid, am, repair }) => `|v2:${treat}.${acid}.${am}.${repair}`)(planMix(plan)) : '')
+export const rekodKey = (plan, now = new Date()) => `${weekPattern(plan).join(',')}|${treatmentOf(plan, now)}|${resting(plan, now) ? 'rest' : ''}|i${introStage(plan, now)}|g${retinoidRung(plan)}|r6${mixKey(plan)}`
 
 // Nights per week, from the rules (exfoliation, retinoid, repair, reset).
 const LEVELS = [
@@ -106,6 +122,12 @@ const baseCounts = (plan) => {
   if (plan.pausedAt) return { ex: 0, ret: 0, rep: 0, reset: 7 }
   const top = plan.experience === 'used' && plan.level >= 3
   let c = { ...(top && plan.priority && PRIORITY[plan.priority] ? PRIORITY[plan.priority] : LEVELS[Math.min(plan.level, 3)]) }
+  // v2: the gauges choose the strong nights for her level; every safety rule below still applies.
+  if (isV2(plan)) {
+    const m = mixCounts(plan, Math.min(plan.level ?? 0, 3))
+    const reset = Math.min(plan.level <= 1 ? 2 : 1, 7 - m.ex - m.ret)
+    c = { ex: m.ex, ret: m.ret, rep: 7 - m.ex - m.ret - reset, reset }
+  }
   if (plan.sensitive) {
     // Never more than 2 exfoliation nights; the extra goes to repair.
     if (c.ex > 2) { c.rep += c.ex - 2; c.ex = 2 }
@@ -203,6 +225,13 @@ const reacting = (plan, now = new Date()) => !!plan.extraReset || (!!plan.restUn
 // vitamin C, then exfoliation. Gentle actives (niacinamide, peptides,
 // hyaluronic acid) don't count. → { treatment, benzoyl, vitc, exfoliation }: the week each may start.
 export const introWeeks = (plan) => {
+  // v2: the gauges' order (the best proven for her first goal first), one every 2 weeks.
+  // `am` is a strong morning serum (vitamin C or azelaic acid).
+  if (isV2(plan)) {
+    const m = planMix(plan)
+    const order = m.order.filter(k => (k === 'am' ? !plan.perioral && !(plan.maintenance && plan.maintenanceMode === 'simple') : k === 'benzoyl' ? !!plan.inflamed : true))
+    return Object.fromEntries(order.map((k, i) => [k, 1 + 2 * i]))
+  }
   // Does this plan ever have a treatment night? The same plan at full strength.
   const full = baseCounts({ ...plan, level: 3, levelSince: 1, startedAt: new Date(Date.now() - 9 * 7 * 86400000).toISOString(), restUntil: null, extraReset: false, maintenance: false })
   const order = [full.ret > 0 && 'treatment', plan.inflamed && 'benzoyl', plan.vitc && 'vitc', 'exfoliation'].filter(Boolean)
@@ -213,6 +242,10 @@ export const introStage = (plan, now = new Date()) => Object.values(introWeeks(p
 
 export const nightCounts = (plan, now = new Date()) => {
   const c = baseCounts(plan)
+  // v2: the treatment night waits its turn too, when another active comes first.
+  if (isV2(plan) && c.ret && weekOf(plan, now) < (introWeeks(plan).treatment ?? 1)) { c.rep += c.ret; c.ret = 0 }
+  // v2: its first 2 weeks, 2 treatment nights at most, whatever her level (rulebook R2).
+  if (isV2(plan) && c.ret > 2 && weekOf(plan, now) - (introWeeks(plan).treatment ?? 1) < 2) { c.rep += c.ret - 2; c.ret = 2 }
   // Exfoliation waits its turn; its first 2 weeks, one night that takes a
   // treatment night's place, so the week never jumps up at once.
   const since = weekOf(plan, now) - introWeeks(plan).exfoliation
@@ -374,6 +407,18 @@ export const canStepUp = plan => !plan.maintenance && plan.level < (TARGET[plan.
 
 // More than half of the last 7 evenings skipped: "All good" keeps the pace (Lita, 2026-12-02).
 export const SKIPPED_HOLD = done => done != null && done < 4
+
+// v2 halfway review (Lita, 2026-12-02): at the check-in halfway through, she says goal by
+// goal what changed. A goal that hasn't moved while she was regular gets a bigger gauge
+// (the engine gives it more room); something worse sends her to a dermatologist.
+export const midWeek = plan => Math.ceil((planWeeks(plan) - (plan.extraWeeks || 0)) / 2)
+export const midReviewDue = (plan, now = new Date()) => isV2(plan) && !plan.maintenance && !plan.midDone && !plan.pausedAt && weekOf(plan, now) >= midWeek(plan) && checkInDue(plan, now)
+export const applyMidReview = (plan, results = {}, regular = true) => {
+  const goals = goalsOf(plan)
+  const worse = goals.some(g => results[g] === 'worse')
+  const boost = worse || !regular ? [] : goals.filter(g => results[g] === 'same')
+  return { ...plan, midDone: true, midResults: results, boost, midAdvice: worse ? 'derm' : boost.length ? 'boost' : !regular && goals.some(g => results[g] === 'same') ? 'regular' : 'fine' }
+}
 
 export const applyCheckIn = (plan, answer, now = new Date(), { hold = false, eveningsDone = null } = {}) => {
   const skipped = SKIPPED_HOLD(eveningsDone)

@@ -6,7 +6,7 @@
 // skin_concerns, acne_types, skin_conditions, avoid_ingredients, pregnancy,
 // skin_goals). Health questions are only asked with the health consent.
 
-import { fromIssues, getIssue } from './skin-issues'
+import { fromIssues, getIssue, isHealthIssue } from './skin-issues'
 import { isTopicalRx, rxList } from './treatments'
 
 export const CHAPTERS = [
@@ -230,6 +230,9 @@ export const engineProfile = (row) => {
     cystic: (row?.acne_types || []).includes('Cystic') || (sp.issues || []).includes('cystic-acne'),
     // Red marks left by spots: tranexamic acid on repair nights (rulebook T6).
     redMarks: (sp.issues || []).includes('post-acne-redness'),
+    // Every photo she tapped (Rekod v2, Lita 2026-12-02: each issue gets its own care).
+    // Health ones (rosacea, eczema…) only with her consent, like her conditions.
+    issues: (sp.issues || []).filter(id => row?.consent_health_at || !(getIssue(id) && isHealthIssue(getIssue(id)))),
     // What matters most in each area (Lita, 2026-11-09): up to 2 picks for the eyes,
     // the lips and the neck; they choose those steps' products (rekod.js).
     zonePriorities: sp.zonePriorities || {},
