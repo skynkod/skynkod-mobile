@@ -9,6 +9,7 @@ import { Screen, Card, Input, Button, Banner, SegmentedControl, useColors } from
 import { SPACING, TYPE } from '../utils/theme'
 import { GlossyScope, GTYPE, GFW } from '../components/glossy'
 import { readAuthParams, socialProviders, signInWithGoogle, signInWithApple } from '../utils/social-auth'
+import { PASSWORD_RULE, PASSWORD_HINT, passwordOk } from '../utils/password-rules'
 
 const LOGO = require('../assets/images/skynkod-logo.png')
 
@@ -92,7 +93,7 @@ function LoginScreenInner({ onLogin, onNew }) {
   // Step 3: save the new password, then sign in again with it.
   const handleResetPassword = async () => {
     setError(null)
-    if (password.length < 8) return setError(t('Password must be at least 8 characters.'))
+    if (!passwordOk(password)) return setError(t(PASSWORD_RULE))
 
     setLoading(true)
     try {
@@ -132,8 +133,8 @@ function LoginScreenInner({ onLogin, onNew }) {
 
     if (!cleanEmail || !password) return setError(t('Please fill in your email and password.'))
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) return setError(t('Please enter a valid email.'))
-    // New passwords: 8 characters (audit 2026-10-23); older accounts still sign in.
-    if (isSignUp && password.length < 8) return setError(t('Password must be at least 8 characters.'))
+    // New passwords: 10 characters with letters and numbers (security audit 2026-12-02); older accounts still sign in.
+    if (isSignUp && !passwordOk(password)) return setError(t(PASSWORD_RULE))
 
     setLoading(true)
     try {
@@ -174,7 +175,7 @@ function LoginScreenInner({ onLogin, onNew }) {
         {resetStep === 'newPassword' ? (
           <Input
             label={t('New password')}
-            placeholder={t('At least 8 characters')}
+            placeholder={t(PASSWORD_HINT)}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -230,7 +231,7 @@ function LoginScreenInner({ onLogin, onNew }) {
         />
         <Input
           label={t('Password')}
-          placeholder={isSignUp ? t('At least 8 characters') : t('Your password')}
+          placeholder={isSignUp ? t(PASSWORD_HINT) : t('Your password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry

@@ -415,6 +415,9 @@ export default {
 
   // ---------- Login ----------
   'At least 8 characters': 'Au moins 8 caractères',
+  // Security audit 2026-12-02: 10 characters, letters and numbers.
+  'Password must be at least 10 characters, with letters and numbers.': 'Le mot de passe doit faire au moins 10 caractères, avec des lettres et des chiffres.',
+  'At least 10 characters, letters and numbers': 'Au moins 10 caractères, lettres et chiffres',
   'Sign-in failed. Please try again.': 'La connexion a échoué. Réessaie.',
   'you@example.com': 'toi@exemple.com',
 

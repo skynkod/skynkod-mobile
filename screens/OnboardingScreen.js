@@ -12,6 +12,7 @@ import * as AppleAuthentication from 'expo-apple-authentication'
 import { socialProviders, signInWithGoogle, signInWithApple } from '../utils/social-auth'
 import { requestNotificationPermissions, DEFAULT_TIMES } from '../utils/notifications'
 import { startBasicRoutine } from '../utils/rekod'
+import { PASSWORD_RULE, passwordOk } from '../utils/password-rules'
 import { deleteAccount } from '../utils/account'
 import { articlesIn } from '../utils/encyclopedia'
 import ArticleBody from '../components/ArticleBody'
@@ -1371,7 +1372,7 @@ const Account = () => {
     const clean = email.trim().toLowerCase()
     setError(null)
     if (!/^\S+@\S+\.\S+$/.test(clean)) return setError('Please enter a valid email.')
-    if (!mine && password.length < 8) return setError('Password must be at least 8 characters.')
+    if (!mine && !passwordOk(password)) return setError(PASSWORD_RULE)
     if (mine && !password) return setError('Please enter your password.')
     setBusy(true)
     try {
