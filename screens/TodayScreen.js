@@ -525,7 +525,8 @@ export default function TodayScreen({ navigation, route }) {
     }
     return (
       <View style={[styles.logCard, { ...glassCard(colors), borderColor: colors.border }]}>
-        <Pressable disabled={!!count.total && !complete} onPress={() => { tap(); count.total ? (plan ? navigation.navigate('Rekod') : navigation.navigate('Routines', { tab: period })) : navigation.navigate('RoutineBuilder', { period, startedAt: Date.now() }) }} style={styles.logRow}>
+        {/* Always opens the routine, even while it's in progress (Lita, 2026-12-02) */}
+        <Pressable onPress={() => { tap(); count.total ? (plan ? navigation.navigate('Rekod') : navigation.navigate('Routines', { tab: period })) : navigation.navigate('RoutineBuilder', { period, startedAt: Date.now() }) }} style={styles.logRow}>
           <View style={[styles.logIcon, { ...glassBubble(colors), backgroundColor: complete ? colors.successSoft : colors.primarySoft }]}>
             <FeatureIcon glossy name={complete ? 'checkmark' : icon} size={20} color={complete ? colors.success : colors.primary} />
           </View>
